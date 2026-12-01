@@ -324,6 +324,9 @@ const HARD_MAP = {
   "deadlift": "Deadlift", "stacco": "Deadlift", "stacco terra": "Deadlift",
   "leg curl": "Leg Curl", "leg curl sdraiato": "Leg Curl",
   "leg ext": "Leg Extension", "leg extension": "Leg Extension",
+  "standing calf": "Standing Calf Raises", "standing calf raise": "Standing Calf Raises",
+  "standing calf raises": "Standing Calf Raises", "calf": "Standing Calf Raises", "polpacci": "Standing Calf Raises",
+  "seated calf": "Seated Calf Raises", "seated calf raise": "Seated Calf Raises", "seated calf raises": "Seated Calf Raises",
 
   // --- ARMS (Biceps) ---
   "curl 45": "45 Incl Curl", "curl incl 45": "45 Incl Curl", "curl inclinata 45": "45 Incl Curl",
