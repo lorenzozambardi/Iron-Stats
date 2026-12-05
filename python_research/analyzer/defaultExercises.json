@@ -3500,5 +3500,156 @@
     "load_multiplier": 1,
     "load_offset": 0,
     "is_isolation": true
+  },
+  {
+    "name": "Cable Cupping",
+    "muscles_distr": {
+      "Wrist Flexors": {
+        "x0": 0,
+        "y0": 0.68,
+        "x1": 0.3,
+        "y1": 1,
+        "x2": 0.68,
+        "y2": 0.94,
+        "x3": 1,
+        "y3": 0.62,
+        "magnitude": 0.9
+      },
+      "Forearm Pronators": {
+        "x0": 0,
+        "y0": 0.55,
+        "x1": 0.32,
+        "y1": 0.92,
+        "x2": 0.68,
+        "y2": 0.96,
+        "x3": 1,
+        "y3": 0.68,
+        "magnitude": 0.1
+      }
+    },
+    "fatigue": 2.2,
+    "load_coeff": 0.95,
+    "load_multiplier": 1,
+    "load_offset": 0,
+    "is_isolation": true
+  },
+  {
+    "name": "Cable Pronation",
+    "muscles_distr": {
+      "Forearm Pronators": {
+        "x0": 0,
+        "y0": 0.74,
+        "x1": 0.3,
+        "y1": 1,
+        "x2": 0.66,
+        "y2": 0.92,
+        "x3": 1,
+        "y3": 0.56,
+        "magnitude": 0.72
+      },
+      "Brachioradialis": {
+        "x0": 0,
+        "y0": 0.85,
+        "x1": 0.28,
+        "y1": 1,
+        "x2": 0.62,
+        "y2": 0.68,
+        "x3": 1,
+        "y3": 0.28,
+        "magnitude": 0.12
+      },
+      "Wrist Flexors": {
+        "x0": 0,
+        "y0": 0.62,
+        "x1": 0.34,
+        "y1": 0.96,
+        "x2": 0.68,
+        "y2": 0.92,
+        "x3": 1,
+        "y3": 0.58,
+        "magnitude": 0.1
+      },
+      "Wrist Extensors": {
+        "x0": 0,
+        "y0": 0.6,
+        "x1": 0.34,
+        "y1": 0.95,
+        "x2": 0.68,
+        "y2": 0.9,
+        "x3": 1,
+        "y3": 0.55,
+        "magnitude": 0.06
+      }
+    },
+    "fatigue": 2.4,
+    "load_coeff": 0.92,
+    "load_multiplier": 1,
+    "load_offset": 0,
+    "is_isolation": true
+  },
+  {
+    "name": "Rising",
+    "muscles_distr": {
+      "Brachioradialis": {
+        "x0": 0.04,
+        "y0": 0.14,
+        "x1": 0.32,
+        "y1": 0.78,
+        "x2": 0.64,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.36,
+        "magnitude": 0.36
+      },
+      "Wrist Extensors": {
+        "x0": 0,
+        "y0": 0.32,
+        "x1": 0.32,
+        "y1": 0.84,
+        "x2": 0.64,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.44,
+        "magnitude": 0.24
+      },
+      "Brachialis": {
+        "x0": 0.04,
+        "y0": 0.12,
+        "x1": 0.36,
+        "y1": 0.7,
+        "x2": 0.68,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.34,
+        "magnitude": 0.2
+      },
+      "Biceps Brachii": {
+        "x0": 0.04,
+        "y0": 0.12,
+        "x1": 0.35,
+        "y1": 0.7,
+        "x2": 0.66,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.28,
+        "magnitude": 0.16
+      },
+      "Wrist Flexors": {
+        "x0": 0,
+        "y0": 0.3,
+        "x1": 0.32,
+        "y1": 0.82,
+        "x2": 0.64,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.42,
+        "magnitude": 0.04
+      }
+    },
+    "fatigue": 3.2,
+    "load_coeff": 0.86,
+    "load_multiplier": 1,
+    "load_offset": 0,
+    "is_isolation": true
   }
 ]

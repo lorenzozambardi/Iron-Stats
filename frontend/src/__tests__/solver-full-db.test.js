@@ -67,7 +67,7 @@ describe('WorkoutSolver with full exercise DB', () => {
           'Biceps Brachii Short Head': 'Biceps', 'Brachialis': 'Biceps',
           'Brachioradialis': 'Biceps', 'Coracobrachialis': 'Biceps',
           'Long Head': 'Triceps', 'Lateral Head': 'Triceps', 'Medial Head': 'Triceps',
-          'Wrist Flexors': 'Forearms', 'Wrist Extensors': 'Forearms',
+          'Wrist Flexors': 'Forearms', 'Wrist Extensors': 'Forearms', 'Forearm Pronators': 'Forearms',
           'Abdominals': 'Core', 'Rectus Abdominis': 'Core', 'Obliques': 'Core',
           'Transversus Abdominis': 'Core',
           'Neck Flexors': 'Neck', 'Neck Extensors': 'Neck'

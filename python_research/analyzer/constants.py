@@ -73,6 +73,7 @@ MUSCLES = {
     # --- Forearms ---
     "Wrist Flexors": "Forearms",
     "Wrist Extensors": "Forearms",
+    "Forearm Pronators": "Forearms",
     # --- Core ---
     "Abdominals": "Core",
     "Rectus Abdominis": "Core",
@@ -238,6 +239,22 @@ HARD_MAP = {
     "tricipiti cavo basso": "Low Cable Triceps",
     "bench 54 triceps": "Bench 54 Triceps",
     "tricipiti panca 54": "Bench 54 Triceps",
+    # --- FOREARMS ---
+    "cable cupping": "Cable Cupping",
+    "cupping al cavo": "Cable Cupping",
+    "cupping cavo": "Cable Cupping",
+    "cupping": "Cable Cupping",
+    "cable pronation": "Cable Pronation",
+    "pronation al cavo": "Cable Pronation",
+    "pronation cavo": "Cable Pronation",
+    "pronazione al cavo": "Cable Pronation",
+    "pronazione cavo": "Cable Pronation",
+    "pronation": "Cable Pronation",
+    "rising": "Rising",
+    "rising curl": "Rising",
+    "cable rising": "Rising",
+    "rising al cavo": "Rising",
+    "rising cavo": "Rising",
     # --- CORE ---
     "dragon flag": "Dragon Flag Raises",
     "dragon flag raises": "Dragon Flag Raises",
