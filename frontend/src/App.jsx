@@ -38,6 +38,8 @@ import { isWeekInRange, formatWeekRangeLabel } from './components/helpers';
 import { getLogbookFilterMeta, filterLogbookText, mergeFilteredLogbook } from './components/editorFilterUtils';
 import { formatLogbookSpaces } from './formatLogbook';
 import { SettingsPanel } from './components/SettingsPanel';
+import { UpdateBanner } from './components/UpdateBanner';
+import { useAppUpdater } from './hooks/useAppUpdater';
 import {
   DATE_FORMAT_STORAGE_KEY,
   getActiveProfileName,
@@ -638,6 +640,7 @@ export default function App() {
 
   // Ref to control SettingsPanel's local storage drawer without re-rendering App
   const storageDrawerRef = useRef({ isOpen: false, close: null });
+  const appUpdater = useAppUpdater();
 
   const resetStorageDrawer = () => {
     storageDrawerRef.current.close?.();
@@ -1816,8 +1819,11 @@ export default function App() {
     <div className="app-container">
       {/* Header */}
       <header className="app-header">
-        <button className="mobile-burger-btn" style={{ pointerEvents: 'auto' }} onClick={() => { resetStorageDrawer(); setShowMobileSettings(true); }}>
+        <button className="mobile-burger-btn" style={{ pointerEvents: 'auto', position: 'relative' }} onClick={() => { resetStorageDrawer(); setShowMobileSettings(true); }}>
           <Settings size={22} color="var(--text-primary)" strokeWidth={1.5} />
+          {appUpdater.updateAvailable && (
+            <span className="settings-btn-update-dot" aria-label="Update available" />
+          )}
         </button>
 
         <div className="brand" style={{ pointerEvents: 'auto' }}>
@@ -1921,6 +1927,7 @@ export default function App() {
                 applyStorageConfig={applyStorageConfig}
                 dateFormat={dateFormat}
                 setDateFormat={setDateFormat}
+                appUpdater={appUpdater}
               />
             </div>
           </div>
@@ -2045,11 +2052,15 @@ export default function App() {
                 applyStorageConfig={applyStorageConfig}
                 dateFormat={dateFormat}
                 setDateFormat={setDateFormat}
+                appUpdater={appUpdater}
               />
             </div>
           )}
         </div>
       </header>
+
+      {/* Non-blocking Android App Update Banner */}
+      <UpdateBanner appUpdater={appUpdater} />
 
       {/* Sync Error Banner */}
       {syncStatus === 'error' && (

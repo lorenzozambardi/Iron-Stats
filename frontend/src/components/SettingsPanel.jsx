@@ -7,9 +7,12 @@ import {
   RefreshCw,
   Plus,
   SlidersHorizontal,
-  Check
+  Check,
+  Download,
+  ExternalLink
 } from 'lucide-react';
 import { DATE_FORMATS } from '../profileUtils';
+import { extractReleaseSummary, formatBytes } from '../appUpdater';
 
 const resolveColor = (value, list, colorKey = 'color') => {
   if (!value) return '#000000';
@@ -64,6 +67,7 @@ export const SettingsPanel = memo(({
   applyStorageConfig,
   dateFormat,
   setDateFormat,
+  appUpdater,
 }) => {
   const [openColorSlot, setOpenColorSlot] = useState(null);
   const [hexDrafts, setHexDrafts] = useState({});
@@ -508,6 +512,156 @@ export const SettingsPanel = memo(({
           })}
         </div>
       </div>
+      {/* App & Updates Section */}
+      {appUpdater && (
+        <div className="settings-section">
+          <div className="settings-section-label">App</div>
+          <div className="settings-group-card">
+            <div className="settings-group-row">
+              <span className="settings-row-label">Version</span>
+              <span className="settings-version-badge">
+                {appUpdater.updateAvailable && <span className="settings-update-dot" aria-hidden="true" />}
+                <span>v{appUpdater.appVersion}</span>
+              </span>
+            </div>
+
+            {appUpdater.isAndroid && (() => {
+              const {
+                status,
+                release,
+                progress,
+                error,
+                updateAvailable,
+                checkForUpdates,
+                installUpdate,
+                cancelUpdate,
+                openReleasePage,
+              } = appUpdater;
+
+              const isChecking = status === 'checking';
+              const isDownloading = status === 'downloading';
+              const isVerifying = status === 'verifying';
+              const isPermission = status === 'permission-required';
+              const isInstalling = status === 'installing';
+              const isError = status === 'error';
+
+              const latestLabel = release?.latestVersionName
+                ? `v${release.latestVersionName}`
+                : (release?.tagName || '');
+              const sizeLabel = formatBytes(release?.sizeBytes);
+              const percent = Number.isFinite(progress?.percent)
+                ? Math.max(0, Math.min(100, progress.percent))
+                : 0;
+              const downloadedLabel = formatBytes(progress?.bytesDownloaded);
+              const totalLabel = formatBytes(
+                progress?.totalBytes > 0 ? progress.totalBytes : release?.sizeBytes
+              );
+              const releaseSummary = extractReleaseSummary(release?.releaseNotes, 4);
+
+              let statusText = 'Check GitHub for new APK releases';
+              if (isChecking) statusText = 'Checking for updates…';
+              else if (status === 'up-to-date') statusText = 'You are on the latest version';
+              else if (isDownloading) {
+                statusText = totalLabel
+                  ? `Downloading ${latestLabel} · ${percent}% (${downloadedLabel || '0 B'} / ${totalLabel})`
+                  : `Downloading ${latestLabel}…`;
+              } else if (isVerifying) statusText = 'Verifying SHA-256 & signature…';
+              else if (isPermission) statusText = "Enable 'Install unknown apps' in Android Settings";
+              else if (isInstalling) statusText = 'Confirm update in the Android installer';
+              else if (updateAvailable) {
+                statusText = sizeLabel
+                  ? `Update ${latestLabel} ready (${sizeLabel})`
+                  : `Update ${latestLabel} available`;
+              }
+
+              return (
+                <div className="settings-update-panel">
+                  <div className="settings-update-status-row">
+                    <span className={`settings-update-status-text${updateAvailable ? ' available' : ''}`}>
+                      {statusText}
+                    </span>
+                  </div>
+
+                  {(isDownloading || isVerifying) && (
+                    <div className="app-update-progress-track" aria-hidden="true">
+                      <div
+                        className="app-update-progress-fill"
+                        style={{ width: `${isVerifying ? 100 : percent}%` }}
+                      />
+                    </div>
+                  )}
+
+                  {updateAvailable && releaseSummary && !isDownloading && !isVerifying && (
+                    <pre className="settings-update-notes">{releaseSummary}</pre>
+                  )}
+
+                  {isError && error && (
+                    <div className="storage-error-alert">
+                      <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                      <span>{error.message}</span>
+                    </div>
+                  )}
+
+                  <div className="settings-update-actions">
+                    {isDownloading ? (
+                      <button
+                        type="button"
+                        className="settings-storage-pill-apply"
+                        onClick={cancelUpdate}
+                      >
+                        Cancel Download
+                      </button>
+                    ) : updateAvailable ? (
+                      <>
+                        {isError && error?.isSignatureMismatch ? (
+                          <button
+                            type="button"
+                            className="settings-storage-pill-primary"
+                            onClick={openReleasePage}
+                          >
+                            <ExternalLink size={13} />
+                            <span>Open GitHub Release</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="settings-storage-pill-primary"
+                            onClick={installUpdate}
+                            disabled={isVerifying || isPermission || isInstalling}
+                          >
+                            <Download size={13} />
+                            <span>{isError ? 'Retry Update' : `Install ${latestLabel}`}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="settings-icon-btn"
+                          onClick={() => checkForUpdates({ manual: true })}
+                          disabled={isChecking || isVerifying || isPermission}
+                          title="Re-check for updates"
+                          aria-label="Re-check for updates"
+                        >
+                          <RefreshCw size={13} className={isChecking ? 'app-update-spin' : ''} />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="settings-storage-pill-apply"
+                        onClick={() => checkForUpdates({ manual: true })}
+                        disabled={isChecking}
+                      >
+                        <RefreshCw size={12} className={isChecking ? 'app-update-spin' : ''} />
+                        <span>{isChecking ? 'Checking…' : 'Check for Updates'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 });
