@@ -2508,7 +2508,7 @@
         "magnitude": 0.04
       }
     },
-    "fatigue": 6.2,
+    "fatigue": 5.4,
     "load_coeff": 0.58,
     "load_multiplier": 1,
     "load_offset": 0,

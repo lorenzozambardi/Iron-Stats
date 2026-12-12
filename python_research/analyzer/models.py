@@ -260,6 +260,20 @@ class Exercise:
             raise ValueError(f"Non-positive exercise load_multiplier: {self.load_multiplier}")
         self.muscles_distr = coerce_muscles_distr(self.muscles_distr)
 
+    def stretch_fraction(self, x_cut: float = 0.3333) -> float:
+        """Return magnitude-weighted stretched-ROM area fraction across [0, x_cut]."""
+        if not self.muscles_distr:
+            return 0.3333
+        weighted = 0.0
+        total_mag = 0.0
+        for prof in self.muscles_distr.values():
+            if isinstance(prof, BezierProfile):
+                area = prof.exact_area()
+                if area > 0.0:
+                    weighted += prof.magnitude * (prof.stretched_area(x_cut) / area)
+                    total_mag += prof.magnitude
+        return (weighted / total_mag) if total_mag > 0.0 else 0.3333
+
 
 
 import importlib.resources
@@ -309,6 +323,7 @@ class SetData:
     total_tut: float = 0.0
     effective_tut: float = 0.0
     fatigue: float = 0.0
+    local_fatigue: float = 0.0
     dropset_id: str | None = None
     tuts: list[float] = field(default_factory=list)
 

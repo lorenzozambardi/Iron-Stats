@@ -2,7 +2,34 @@ import { describe, it, expect } from 'vitest';
 import defaultExercises from '../defaultExercises.json';
 import { bezierArea, bezierPartialFraction, solveBezierY } from '../components/helpers';
 import { WorkoutSolver, calculateRest } from '../solver';
-import { calculateMetrics, calculateSetTuts, calculateSetFatigue, getExercisesWithOverrides, matchExercise, parseLine, parseLogbook } from '../parser';
+import {
+  calculateMetrics,
+  calculateMetricsByWeek,
+  calculateSetTuts,
+  calculateSetFatigue,
+  calculateSetFatigueComponents,
+  computeExerciseStretchFraction,
+  getExercisesWithOverrides,
+  matchExercise,
+  parseLine,
+  parseLogbook,
+  FATIGUE_RIR_DECAY,
+  FATIGUE_TUT_REF,
+  FATIGUE_TUT_EXP,
+  FATIGUE_SYS_EXP,
+  FATIGUE_SYS_SCALE,
+  FATIGUE_LOC_SCALE,
+  FATIGUE_MET_FLOOR,
+  FATIGUE_BETA_ASS_SYS,
+  FATIGUE_BETA_ASS_LOC,
+  FATIGUE_BETA_PART_SYS,
+  FATIGUE_BETA_PART_LOC,
+  FATIGUE_REST_AMP,
+  FATIGUE_REST_TAU,
+  FATIGUE_SET_ACC,
+  FATIGUE_STRETCH_WEIGHT,
+  FATIGUE_ISO_BONUS,
+} from '../parser';
 
 describe('Mathematical invariants and frontend/solver parity', () => {
   it('enforces strict 0 <= x0 < x1 < x2 < x3 <= 1 and y >= 0 across all default exercises', () => {
@@ -65,16 +92,24 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     }
   });
 
-  it('evaluates fatigue continuously at rep_rpe = 0 without a 1.0 jump', () => {
+  it('evaluates v2 two-compartment fatigue continuously across high RIR reps', () => {
     const tuts = calculateSetTuts(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0);
+    const { systemic, local } = calculateSetFatigueComponents(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0, 1.0, 1.0, tuts);
     const fat = calculateSetFatigue(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0, 1.0, 1.0, tuts);
-    let expected = 0;
+    let effSys = 0;
+    let effLoc = 0;
     for (let j = 0; j < 15; j++) {
       const rir = (10.0 - 5.0) + (14 - j);
-      const repRpe = Math.max(0.0, 10.0 - rir);
-      expected += tuts[j] * Math.pow(1.1, repRpe - 7.5);
+      const gRir = Math.exp(-FATIGUE_RIR_DECAY * rir);
+      const tauScale = Math.pow(tuts[j] / FATIGUE_TUT_REF, FATIGUE_TUT_EXP);
+      effSys += gRir * tauScale;
+      effLoc += (gRir + FATIGUE_MET_FLOOR) * tauScale;
     }
-    expect(fat).toBeCloseTo(expected, 9);
+    const expectedSys = FATIGUE_SYS_SCALE * Math.pow(1.0 / 5.0, FATIGUE_SYS_EXP) * effSys;
+    const expectedLoc = FATIGUE_LOC_SCALE * (1.0 + FATIGUE_STRETCH_WEIGHT * 0.3333) * effLoc;
+    expect(fat).toBeCloseTo(expectedSys, 9);
+    expect(systemic).toBeCloseTo(expectedSys, 9);
+    expect(local).toBeCloseTo(expectedLoc, 9);
   });
 
   it('keeps JS zero-scale guard active, clamps mutated reps, and matches rest rounding', () => {
@@ -131,11 +166,21 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     const yVal = solveBezierY(1e-7, 0.0, 0.0, 1e-6, 0.0, 2e-6, 1.0, 1.0, 1.0);
     expect(Math.abs(yVal - 5.86032566e-5)).toBeLessThan(1e-6);
 
-    // Extended rep fatigue parity with Python (1.1^2.5 failure multiplier)
+    // Extended rep v2 fatigue parity with Python (decoupled assisted/partial weights + sub-linear TUT)
     const tuts = calculateSetTuts(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0);
+    const { systemic, local } = calculateSetFatigueComponents(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, tuts);
     const fat = calculateSetFatigue(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, tuts);
-    const expected = (2 * 3.0 * 0.5 + 4 * 1.5 * 0.33) * Math.pow(1.1, 2.5) * 2.0;
-    expect(fat).toBeCloseTo(expected, 9);
+    const tauAss = Math.pow(3.0 / FATIGUE_TUT_REF, FATIGUE_TUT_EXP);
+    const tauPart = Math.pow(1.5 / FATIGUE_TUT_REF, FATIGUE_TUT_EXP);
+    const expectedSys = FATIGUE_SYS_SCALE * Math.pow(2.0 / 5.0, FATIGUE_SYS_EXP) * (
+      2 * FATIGUE_BETA_ASS_SYS * tauAss + 4 * FATIGUE_BETA_PART_SYS * tauPart
+    );
+    const expectedLoc = FATIGUE_LOC_SCALE * (1.0 + FATIGUE_STRETCH_WEIGHT * 0.3333) * (
+      2 * FATIGUE_BETA_ASS_LOC * tauAss + 4 * FATIGUE_BETA_PART_LOC * tauPart
+    );
+    expect(fat).toBeCloseTo(expectedSys, 9);
+    expect(systemic).toBeCloseTo(expectedSys, 9);
+    expect(local).toBeCloseTo(expectedLoc, 9);
   });
 
   it('computes exact stretched-ROM partial fractions, includes unrepresented targets in E_curve, and guards NaN load_offset', () => {
@@ -351,5 +396,91 @@ describe('Mathematical invariants and frontend/solver parity', () => {
       defaultExercises
     );
     expect(badBlankOver.find((e) => e.name === 'LR').muscles_distr['Lateral Deltoid'].x1).toBe(lrOrig.x1);
+  });
+
+  it('enforces two-compartment v2 fatigue invariants, dropset density, and weekly localFatigue propagation', () => {
+    const rdl = defaultExercises.find((e) => e.name === 'RDL');
+    const tbar = defaultExercises.find((e) => e.name === 'Machine T-Bar');
+    const flies = defaultExercises.find((e) => e.name === 'DB Flies');
+    expect(tbar.fatigue).toBeCloseTo(5.4, 9);
+
+    // 1. Systemic hierarchy: RDL (6 reps) > Machine T-Bar (11+3) > DB Flies (10)
+    const cRdl = calculateSetFatigueComponents(
+      6, 0, 0, 10.0, 1.0, 0.0, 2.0, 0.0, rdl.fatigue, 1.0, null, 0, 120.0, false,
+      computeExerciseStretchFraction(rdl), rdl.is_isolation
+    );
+    const cTbar = calculateSetFatigueComponents(
+      11, 0, 3, 10.0, 1.0, 0.0, 2.0, 0.0, tbar.fatigue, 1.0, null, 0, 120.0, false,
+      computeExerciseStretchFraction(tbar), tbar.is_isolation
+    );
+    const cFlies = calculateSetFatigueComponents(
+      10, 0, 0, 10.0, 1.0, 0.0, 2.0, 0.0, flies.fatigue, 1.0, null, 0, 120.0, false,
+      computeExerciseStretchFraction(flies), flies.is_isolation
+    );
+    expect(cRdl.systemic).toBeGreaterThan(cTbar.systemic);
+    expect(cTbar.systemic).toBeGreaterThan(cFlies.systemic);
+    expect(cFlies.systemic).toBeGreaterThan(0);
+    expect(cTbar.local).toBeGreaterThan(cRdl.local);
+
+    // 2. Rest density & set accumulation
+    const s0Short = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 0, 30.0, false);
+    const s0Long = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 0, 240.0, false);
+    expect(s0Short.systemic).toBeCloseTo(s0Long.systemic, 12);
+
+    const s1Drop = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 1, 180.0, true);
+    const s1Rest60 = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 1, 60.0, false);
+    const s1Rest180 = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 1, 180.0, false);
+    expect(s1Drop.systemic).toBeGreaterThan(s1Rest60.systemic);
+    expect(s1Rest60.systemic).toBeGreaterThan(s1Rest180.systemic);
+    expect(s1Rest180.systemic).toBeGreaterThan(s0Long.systemic);
+    expect(s1Drop.systemic / s0Long.systemic).toBeCloseTo((1.0 + FATIGUE_REST_AMP) * (1.0 + FATIGUE_SET_ACC), 12);
+    expect(s1Rest60.systemic / s0Long.systemic).toBeCloseTo(
+      (1.0 + FATIGUE_REST_AMP * Math.exp(-60.0 / FATIGUE_REST_TAU)) * (1.0 + FATIGUE_SET_ACC),
+      12
+    );
+
+    // 3. Stretch bias & isolation affect local fatigue only
+    const flatComp = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 0, 120.0, false, 0.20, false);
+    const stretchIso = calculateSetFatigueComponents(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, 1.0, null, 0, 120.0, false, 0.60, true);
+    expect(flatComp.systemic).toBeCloseTo(stretchIso.systemic, 12);
+    const expectedLocRatio = (
+      (1.0 + FATIGUE_STRETCH_WEIGHT * 0.60) * (1.0 + FATIGUE_ISO_BONUS)
+    ) / (1.0 + FATIGUE_STRETCH_WEIGHT * 0.20);
+    expect(stretchIso.local / flatComp.local).toBeCloseTo(expectedLocRatio, 12);
+
+    // 4. Parser dropset continuation + carry-forward + calculateMetrics / calculateMetricsByWeek
+    const log = [
+      '# 1',
+      "Machine T-Bar | 2' | 1-0-2-0",
+      '50/40.. 10/8@10',
+      '55/45..'
+    ].join('\n');
+    const parsed = parseLogbook(log, defaultExercises);
+    const w1Sets = parsed[0].weeks[0].sets;
+    const w2Sets = parsed[0].weeks[1].sets;
+    expect(w1Sets).toHaveLength(2);
+    expect(w2Sets).toHaveLength(2);
+    expect(w2Sets[1].fatigue).toBeCloseTo(w1Sets[1].fatigue, 12);
+    expect(w2Sets[1].localFatigue).toBeCloseTo(w1Sets[1].localFatigue, 12);
+
+    const m = calculateMetrics(parsed, null, 1, null, null);
+    expect(m).toHaveLength(1);
+    expect(m[0].fatigue).toBeCloseTo(w1Sets[0].fatigue + w1Sets[1].fatigue, 9);
+    expect(m[0].localFatigue).toBeCloseTo(w1Sets[0].localFatigue + w1Sets[1].localFatigue, 9);
+
+    const byWeek = calculateMetricsByWeek(parsed, null, [1, 2], null, null);
+    expect(byWeek.get(1).fatigue).toBeCloseTo(m[0].fatigue, 9);
+    expect(byWeek.get(1).localFatigue).toBeCloseTo(m[0].localFatigue, 9);
+    expect(byWeek.get(2).fatigue).toBeCloseTo(m[0].fatigue, 9);
+    expect(byWeek.get(2).localFatigue).toBeCloseTo(m[0].localFatigue, 9);
+
+    // 5. Solver E_balance remains bounded in [0, 1]
+    const solver = new WorkoutSolver({ days: 3, calibration_steps: 0 }, defaultExercises);
+    const st = solver.generateRandomState();
+    solver._return_raw = true;
+    const { rawMetrics } = solver.evaluateWorkout(st);
+    solver._return_raw = false;
+    expect(rawMetrics.balance).toBeGreaterThanOrEqual(0);
+    expect(rawMetrics.balance).toBeLessThanOrEqual(1);
   });
 });

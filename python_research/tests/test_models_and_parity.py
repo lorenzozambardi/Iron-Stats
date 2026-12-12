@@ -5,10 +5,30 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from analyzer.constants import COEFF_PARTIAL, HARD_MAP
+from analyzer.constants import (
+    COEFF_PARTIAL,
+    FATIGUE_BETA_ASS_LOC,
+    FATIGUE_BETA_ASS_SYS,
+    FATIGUE_BETA_PART_LOC,
+    FATIGUE_BETA_PART_SYS,
+    FATIGUE_ISO_BONUS,
+    FATIGUE_LOC_SCALE,
+    FATIGUE_MET_FLOOR,
+    FATIGUE_REST_AMP,
+    FATIGUE_REST_TAU,
+    FATIGUE_RIR_DECAY,
+    FATIGUE_SET_ACC,
+    FATIGUE_STRETCH_WEIGHT,
+    FATIGUE_SYS_EXP,
+    FATIGUE_SYS_SCALE,
+    FATIGUE_TUT_EXP,
+    FATIGUE_TUT_REF,
+    HARD_MAP,
+)
 from analyzer.metrics import (
     calculate_metrics,
     calculate_set_fatigue,
+    calculate_set_fatigue_components,
     calculate_set_tuts,
     compute_effective_tut,
 )
@@ -20,6 +40,7 @@ from analyzer.solver import (
     SolverConfig,
     WorkoutSolver,
     WorkoutState,
+    _set_systemic_fatigue,
     _set_tuts,
     calculate_rest,
     get_target_curve,
@@ -83,15 +104,23 @@ def test_physical_curve_respects_support_and_uniform_grid() -> None:
 
 
 def test_fatigue_continuous_at_zero_rep_rpe() -> None:
-    # 15 reps at RPE 5 => early reps have rep_rpe == 0.0
+    # 15 reps at RPE 5 => early reps have RIR >= 10 and decay smoothly via exp(-k * RIR)
     tuts = calculate_set_tuts(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0)
+    fat_sys, fat_loc = calculate_set_fatigue_components(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0, 1.0, 1.0, tuts=tuts)
     fat_rpe5 = calculate_set_fatigue(15, 0, 0, 5.0, 1.0, 0.0, 2.0, 0.0, 1.0, 1.0, tuts=tuts)
-    # Manually compute continuous sum without jump to 1.0 at rep_rpe == 0
     j = np.arange(15)
     rir = (10.0 - 5.0) + (15 - 1 - j)
-    rep_rpe = np.maximum(0.0, 10.0 - rir)
-    expected = float(np.sum(np.asarray(tuts) * (1.1 ** (rep_rpe - 7.5))))
-    assert fat_rpe5 == pytest.approx(expected, rel=1e-9)
+    g_rir = np.exp(-FATIGUE_RIR_DECAY * rir)
+    tau_scale = (np.asarray(tuts) / FATIGUE_TUT_REF) ** FATIGUE_TUT_EXP
+    expected_sys = FATIGUE_SYS_SCALE * ((1.0 / 5.0) ** FATIGUE_SYS_EXP) * float(np.sum(g_rir * tau_scale))
+    expected_loc = (
+        FATIGUE_LOC_SCALE
+        * (1.0 + FATIGUE_STRETCH_WEIGHT * 0.3333)
+        * float(np.sum((g_rir + FATIGUE_MET_FLOOR) * tau_scale))
+    )
+    assert fat_rpe5 == pytest.approx(expected_sys, rel=1e-9)
+    assert fat_sys == pytest.approx(expected_sys, rel=1e-9)
+    assert fat_loc == pytest.approx(expected_loc, rel=1e-9)
 
 
 def test_solver_partial_weighting_and_dynamic_tut() -> None:
@@ -273,11 +302,31 @@ def test_bisection_small_dx_bounds_t_and_no_inplace_mutation() -> None:
 
 
 def test_extended_rep_fatigue_and_solver_surrogate_consistency() -> None:
-    # Assisted & partial reps use concentric-failure multiplier 1.1^2.5
+    # Assisted & partial reps use decoupled v2 beyond-failure weights with sub-linear TUT scaling
     tuts = calculate_set_tuts(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0)
+    fat_sys, fat_loc = calculate_set_fatigue_components(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, tuts=tuts)
     fat = calculate_set_fatigue(0, 2, 4, 10.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, tuts=tuts)
-    expected = (2 * 3.0 * 0.5 + 4 * 1.5 * COEFF_PARTIAL) * (1.1 ** 2.5) * 2.0
-    assert fat == pytest.approx(expected, rel=1e-9)
+    tau_ass = (3.0 / FATIGUE_TUT_REF) ** FATIGUE_TUT_EXP
+    tau_part = (1.5 / FATIGUE_TUT_REF) ** FATIGUE_TUT_EXP
+    expected_sys = (
+        FATIGUE_SYS_SCALE
+        * ((2.0 / 5.0) ** FATIGUE_SYS_EXP)
+        * (2 * FATIGUE_BETA_ASS_SYS * tau_ass + 4 * FATIGUE_BETA_PART_SYS * tau_part)
+    )
+    expected_loc = (
+        FATIGUE_LOC_SCALE
+        * (1.0 + FATIGUE_STRETCH_WEIGHT * 0.3333)
+        * (2 * FATIGUE_BETA_ASS_LOC * tau_ass + 4 * FATIGUE_BETA_PART_LOC * tau_part)
+    )
+    assert fat == pytest.approx(expected_sys, rel=1e-9)
+    assert fat_sys == pytest.approx(expected_sys, rel=1e-9)
+    assert fat_loc == pytest.approx(expected_loc, rel=1e-9)
+
+    # Solver O(1) systemic fatigue surrogate matches closed-form geometric sum & scales with RPE
+    s_rpe7 = _set_systemic_fatigue(10, 0, 7.0, 8.5, set_index=0, rest_seconds=210.0)
+    s_rpe9 = _set_systemic_fatigue(10, 0, 9.0, 8.5, set_index=0, rest_seconds=210.0)
+    s_rpe10_part = _set_systemic_fatigue(10, 4, 10.0, 8.5, set_index=1, rest_seconds=210.0)
+    assert 0.0 < s_rpe7 < s_rpe9 < s_rpe10_part
 
     # Targeted omitted muscle incurs E_curve penalty rather than shrinking denominator
     cfg = SolverConfig()
@@ -636,6 +685,92 @@ def test_parser_inline_comments_frontmatter_and_solver_validation() -> None:
     bad_r_cfg.target_ratios["vol"] = 1.5
     with pytest.raises(ValueError, match="Target ratio"):
         WorkoutSolver(bad_r_cfg)
+
+
+def test_two_compartment_fatigue_v2_invariants() -> None:
+    rdl = next(e for e in exercises_list if e.name == "RDL")
+    tbar = next(e for e in exercises_list if e.name == "Machine T-Bar")
+    flies = next(e for e in exercises_list if e.name == "DB Flies")
+    assert tbar.fatigue == pytest.approx(5.4)
+
+    # 1. Systemic hierarchy: heavy axial hinge (6 reps) > chest-supported machine row (11+3) > DB isolation (10)
+    sys_rdl, loc_rdl = calculate_set_fatigue_components(
+        6, 0, 0, 10.0, 1.0, 0.0, 2.0, 0.0, rdl.fatigue, stretch_fraction=rdl.stretch_fraction(), is_isolation=rdl.is_isolation
+    )
+    sys_tbar, loc_tbar = calculate_set_fatigue_components(
+        11, 0, 3, 10.0, 1.0, 0.0, 2.0, 0.0, tbar.fatigue, stretch_fraction=tbar.stretch_fraction(), is_isolation=tbar.is_isolation
+    )
+    sys_flies, loc_flies = calculate_set_fatigue_components(
+        10, 0, 0, 10.0, 1.0, 0.0, 2.0, 0.0, flies.fatigue, stretch_fraction=flies.stretch_fraction(), is_isolation=flies.is_isolation
+    )
+    assert sys_rdl > sys_tbar > sys_flies > 0.0
+    assert loc_tbar > loc_rdl > 0.0
+    assert loc_flies > 0.0
+
+    # 2. Rest density & set accumulation: first set ignores rest; dropset continuation uses r_eff = 0
+    s0_short, _ = calculate_set_fatigue_components(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, set_index=0, rest_seconds=30.0)
+    s0_long, _ = calculate_set_fatigue_components(10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, set_index=0, rest_seconds=240.0)
+    assert s0_short == pytest.approx(s0_long, rel=1e-12)
+
+    s1_drop, _ = calculate_set_fatigue_components(
+        10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, set_index=1, rest_seconds=180.0, is_dropset=True
+    )
+    s1_60, _ = calculate_set_fatigue_components(
+        10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, set_index=1, rest_seconds=60.0, is_dropset=False
+    )
+    s1_180, _ = calculate_set_fatigue_components(
+        10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, set_index=1, rest_seconds=180.0, is_dropset=False
+    )
+    assert s1_drop > s1_60 > s1_180 > s0_long
+    expected_ratio_drop = (1.0 + FATIGUE_REST_AMP) * (1.0 + FATIGUE_SET_ACC)
+    expected_ratio_60 = (1.0 + FATIGUE_REST_AMP * float(np.exp(-60.0 / FATIGUE_REST_TAU))) * (1.0 + FATIGUE_SET_ACC)
+    assert s1_drop / s0_long == pytest.approx(expected_ratio_drop, rel=1e-12)
+    assert s1_60 / s0_long == pytest.approx(expected_ratio_60, rel=1e-12)
+
+    # 3. Stretch bias & isolation concentration elevate local fatigue without altering systemic fatigue
+    sys_flat, loc_flat = calculate_set_fatigue_components(
+        10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, stretch_fraction=0.20, is_isolation=False
+    )
+    sys_stretch_iso, loc_stretch_iso = calculate_set_fatigue_components(
+        10, 0, 0, 9.0, 1.0, 0.0, 2.0, 0.0, 5.0, stretch_fraction=0.60, is_isolation=True
+    )
+    assert sys_flat == pytest.approx(sys_stretch_iso, rel=1e-12)
+    expected_loc_ratio = (
+        (1.0 + FATIGUE_STRETCH_WEIGHT * 0.60) * (1.0 + FATIGUE_ISO_BONUS)
+    ) / (1.0 + FATIGUE_STRETCH_WEIGHT * 0.20)
+    assert loc_stretch_iso / loc_flat == pytest.approx(expected_loc_ratio, rel=1e-12)
+
+    # 4. Parser dropset continuation + carry-forward + calculate_metrics Local Fatigue parity
+    log = (
+        "# 1\n"
+        "Machine T-Bar | 2' | 1-0-2-0\n"
+        "50/40.. 10/8@10\n"
+        "55/45..\n"
+    )
+    parsed = analyze_workout_log(log, exercises_list)
+    w1_sets = parsed[0].weeks[0].sets
+    w2_sets = parsed[0].weeks[1].sets
+    assert len(w1_sets) == 2 and len(w2_sets) == 2
+    assert w1_sets[1].fatigue > 0.0 and w1_sets[1].local_fatigue > 0.0
+    assert w2_sets[1].fatigue == pytest.approx(w1_sets[1].fatigue, rel=1e-12)
+    assert w2_sets[1].local_fatigue == pytest.approx(w1_sets[1].local_fatigue, rel=1e-12)
+
+    metrics = calculate_metrics(parsed, target_week=1)
+    assert len(metrics) == 1
+    assert metrics[0]["Fatigue"] == pytest.approx(w1_sets[0].fatigue + w1_sets[1].fatigue, rel=1e-9)
+    assert metrics[0]["Local Fatigue"] == pytest.approx(w1_sets[0].local_fatigue + w1_sets[1].local_fatigue, rel=1e-9)
+
+    # 5. Solver E_balance remains bounded in [0, 1] across multi-day workouts
+    cfg = SolverConfig()
+    cfg.days = 3
+    cfg.calibration_steps = 0
+    slv = WorkoutSolver(cfg)
+    st = slv.generate_random_state()
+    slv._return_raw = True
+    _, raw = slv.evaluate_workout(st)
+    slv._return_raw = False
+    assert 0.0 <= raw["balance"] <= 1.0
+
 
 
 

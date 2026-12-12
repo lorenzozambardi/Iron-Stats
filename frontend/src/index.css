@@ -29,6 +29,7 @@
   --color-effective-tut: #a78bfa; /* Violet 400 */
   --color-sets: #3b82f6; /* Blue 500 */
   --color-fatigue: #f43f5e; /* Rose 500 */
+  --color-local-fatigue: #fb7185; /* Rose 400 */
 
 
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -664,6 +665,7 @@ h1, h2, h3, h4, h5, h6 {
 .metric-summary-card.effective-weighted-tonnage .metric-label { color: var(--color-effective-weighted-tonnage); }
 .metric-summary-card.effective .metric-label { color: var(--color-effective-volume); }
 .metric-summary-card.fatigue .metric-label { color: var(--color-fatigue); }
+.metric-summary-card.local-fatigue .metric-label { color: var(--color-local-fatigue); }
 .metric-summary-card.tut .metric-label { color: var(--color-tut); }
 .metric-summary-card.effective-tut .metric-label { color: var(--color-effective-tut); }
 .metric-summary-card.sets .metric-label { color: var(--color-sets); }

@@ -12,6 +12,7 @@ const DETAIL_TO_SERIES_KEY = {
   'effective-tut': 'EffectiveTut',
   'sets': 'Sets',
   'fatigue': 'Fatigue',
+  'local-fatigue': 'LocalFatigue',
 };
 
 const MetricDetailsPage = React.lazy(() => import('../MetricDetails'));
@@ -103,8 +104,17 @@ const buildTimeSeries = (rows, metricKey) => {
   }));
 };
 
-const CardModeToggle = React.memo(({ cardId, mode, onToggle }) => {
-  const nextMode = mode === 'total' ? 'effective' : 'total';
+const CARD_MODE_LABELS = {
+  total: { short: 'TOT.', full: 'Total' },
+  effective: { short: 'EFF.', full: 'Effective' },
+  systemic: { short: 'SYS.', full: 'Systemic' },
+  local: { short: 'LOC.', full: 'Local' },
+};
+
+const CardModeToggle = React.memo(({ cardId, mode, modes = ['total', 'effective'], onToggle }) => {
+  const nextMode = mode === modes[0] ? modes[1] : modes[0];
+  const curLabel = CARD_MODE_LABELS[mode] || { short: mode.toUpperCase(), full: mode };
+  const nextLabel = CARD_MODE_LABELS[nextMode] || { short: nextMode.toUpperCase(), full: nextMode };
   return (
     <button
       type="button"
@@ -112,8 +122,8 @@ const CardModeToggle = React.memo(({ cardId, mode, onToggle }) => {
         e.stopPropagation();
         onToggle(cardId, nextMode);
       }}
-      aria-label={`Switch to ${nextMode === 'total' ? 'Total' : 'Effective'}`}
-      title={`Switch to ${nextMode === 'total' ? 'Total' : 'Effective'}`}
+      aria-label={`Switch to ${nextLabel.full}`}
+      title={`Switch to ${nextLabel.full}`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -136,7 +146,7 @@ const CardModeToggle = React.memo(({ cardId, mode, onToggle }) => {
         transition: 'background 0.15s ease, border-color 0.15s ease',
       }}
     >
-      <span style={{ transform: 'translateY(0.5px)' }}>{mode === 'total' ? 'TOT.' : 'EFF.'}</span>
+      <span style={{ transform: 'translateY(0.5px)' }}>{curLabel.short}</span>
       <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
         <path d="M11 2l3 3-3 3" />
         <path d="M14 5H3" />
@@ -457,6 +467,7 @@ const buildWeeklyMetricsRows = (filteredData, targetSession, weeksList, targetMa
       [`WeightedTonnage${suffix}`]: round1(b.weightedTonnage),
       [`EffectiveWeightedTonnage${suffix}`]: round1(b.effectiveWeightedTonnage),
       [`Fatigue${suffix}`]: round1(b.fatigue),
+      [`LocalFatigue${suffix}`]: round1(b.localFatigue || 0),
       [`EffectiveRepsCustom${suffix}`]: round1(b.effectiveReps),
       [`Tut${suffix}`]: round1(b.totalTut),
       [`EffectiveTut${suffix}`]: round1(b.effectiveTut),
@@ -515,6 +526,7 @@ const DashboardTab = ({
     tonnage: 'effective',
     weightedTonnage: 'effective',
     tut: 'effective',
+    fatigue: 'systemic',
   });
   const handleCardModeToggle = useCallback((cardId, nextMode) => {
     setCardModes(prev => ({ ...prev, [cardId]: nextMode }));
@@ -912,6 +924,7 @@ const DashboardTab = ({
       totalWeightedTonnage: agg(m => m.WeightedTonnage || 0),
       totalEffectiveWeightedTonnage: agg(m => m.EffectiveWeightedTonnage || 0),
       totalFatigue: agg(m => m.Fatigue),
+      totalLocalFatigue: agg(m => m.LocalFatigue || 0),
       totalEffectiveReps: agg(m => m.EffectiveRepsCustom || 0),
       totalTut: agg(m => m.Tut || 0),
       totalEffectiveTut: agg(m => m.EffectiveTut || 0),
@@ -931,6 +944,7 @@ const DashboardTab = ({
       compareTotalWeightedTonnage: agg(m => m.WeightedTonnage_B || 0),
       compareTotalEffectiveWeightedTonnage: agg(m => m.EffectiveWeightedTonnage_B || 0),
       compareTotalFatigue: agg(m => m.Fatigue_B || 0),
+      compareTotalLocalFatigue: agg(m => m.LocalFatigue_B || 0),
       compareTotalEffReps: agg(m => m.EffectiveRepsCustom_B || 0),
       compareTotalTut: agg(m => m.Tut_B || 0),
       compareTotalEffectiveTut: agg(m => m.EffectiveTut_B || 0),
@@ -938,13 +952,13 @@ const DashboardTab = ({
     };
   }, [compareMetricsByWeek, lastFullWeekB]);
 
-  const { totalVolume, totalTonnage, totalEffectiveTonnage, totalWeightedTonnage, totalEffectiveWeightedTonnage, totalFatigue,
+  const { totalVolume, totalTonnage, totalEffectiveTonnage, totalWeightedTonnage, totalEffectiveWeightedTonnage, totalFatigue, totalLocalFatigue,
     totalEffectiveReps, totalTut, totalEffectiveTut, totalSets } = mainTotals;
-  const { compareTotalVolume, compareTotalTonnage, compareTotalEffectiveTonnage, compareTotalWeightedTonnage, compareTotalEffectiveWeightedTonnage, compareTotalFatigue,
+  const { compareTotalVolume, compareTotalTonnage, compareTotalEffectiveTonnage, compareTotalWeightedTonnage, compareTotalEffectiveWeightedTonnage, compareTotalFatigue, compareTotalLocalFatigue,
     compareTotalEffReps, compareTotalTut, compareTotalEffectiveTut, compareTotalSets } = compareTotals;
 
   const sparkSeriesA = useMemo(() => {
-    const keys = ['Volume', 'EffectiveRepsCustom', 'Tonnage', 'EffectiveTonnage', 'WeightedTonnage', 'EffectiveWeightedTonnage', 'Tut', 'EffectiveTut', 'Sets', 'Fatigue'];
+    const keys = ['Volume', 'EffectiveRepsCustom', 'Tonnage', 'EffectiveTonnage', 'WeightedTonnage', 'EffectiveWeightedTonnage', 'Tut', 'EffectiveTut', 'Sets', 'Fatigue', 'LocalFatigue'];
     const map = {};
     keys.forEach(k => { map[k] = buildTimeSeries(metricsByWeek, k); });
     return map;
@@ -952,7 +966,7 @@ const DashboardTab = ({
 
   const sparkSeriesB = useMemo(() => {
     if (!compareMode) return {};
-    const keys = ['Volume', 'EffectiveRepsCustom', 'Tonnage', 'EffectiveTonnage', 'WeightedTonnage', 'EffectiveWeightedTonnage', 'Tut', 'EffectiveTut', 'Sets', 'Fatigue'];
+    const keys = ['Volume', 'EffectiveRepsCustom', 'Tonnage', 'EffectiveTonnage', 'WeightedTonnage', 'EffectiveWeightedTonnage', 'Tut', 'EffectiveTut', 'Sets', 'Fatigue', 'LocalFatigue'];
     const map = {};
     keys.forEach(k => { map[k] = buildTimeSeries(compareMetricsByWeek, `${k}_B`); });
     return map;
@@ -1359,14 +1373,18 @@ const DashboardTab = ({
                           },
                           {
                             id: 'fatigue',
+                            modes: ['systemic', 'local'],
                             variants: {
-                              total: ['Accumulated Fatigue', 'fatigue', 'Fatigue', `${totalFatigue.toLocaleString()}`, `${compareTotalFatigue.toLocaleString()}`, delta(compareTotalFatigue, totalFatigue)],
+                              systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', `${totalFatigue.toLocaleString()}`, `${compareTotalFatigue.toLocaleString()}`, delta(compareTotalFatigue, totalFatigue)],
+                              local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', `${totalLocalFatigue.toLocaleString()}`, `${compareTotalLocalFatigue.toLocaleString()}`, delta(compareTotalLocalFatigue, totalLocalFatigue)],
                             },
                           },
                         ].map((card) => {
-                          const hasToggle = Boolean(card.variants.effective);
-                          const mode = hasToggle ? (cardModes[card.id] || 'total') : 'total';
+                          const modeList = card.modes || Object.keys(card.variants);
+                          const hasToggle = modeList.length > 1;
+                          const mode = hasToggle ? (cardModes[card.id] || modeList[0]) : modeList[0];
                           const [label, cls, metricKey, valA, valB, d] = card.variants[mode];
+                          const isFatigueMetric = cls === 'fatigue' || cls === 'local-fatigue';
                           const valsA = sparkSeriesA[metricKey];
                           const valsB = sparkSeriesB[metricKey];
                           return (
@@ -1377,6 +1395,7 @@ const DashboardTab = ({
                                   <CardModeToggle
                                     cardId={card.id}
                                     mode={mode}
+                                    modes={modeList}
                                     onToggle={handleCardModeToggle}
                                   />
                                 )}
@@ -1390,7 +1409,7 @@ const DashboardTab = ({
                                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
                                   <span className="metric-value" style={{ fontSize: isMobile ? '0.95rem' : '1.1rem', opacity: 0.85 }}>{valB}</span>
                                   {d && (
-                                    <span style={{ marginLeft: 'auto', fontSize: '0.7rem', fontWeight: 600, color: (cls === 'fatigue' ? !d.pos : d.pos) ? '#10b981' : '#f43f5e' }}>
+                                    <span style={{ marginLeft: 'auto', fontSize: '0.7rem', fontWeight: 600, color: (isFatigueMetric ? !d.pos : d.pos) ? '#10b981' : '#f43f5e' }}>
                                       {d.pos ? '▲' : '▼'} {Math.abs(d.val).toFixed(2)}%
                                     </span>
                                   )}
@@ -1457,14 +1476,18 @@ const DashboardTab = ({
                         },
                         {
                           id: 'fatigue',
+                          modes: ['systemic', 'local'],
                           variants: {
-                            total: ['Accumulated Fatigue', 'fatigue', 'Fatigue', 'var(--color-fatigue)', `${totalFatigue.toLocaleString()}`],
+                            systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', 'var(--color-fatigue)', `${totalFatigue.toLocaleString()}`],
+                            local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', 'var(--color-local-fatigue)', `${totalLocalFatigue.toLocaleString()}`],
                           },
                         },
                       ].map((card) => {
-                        const hasToggle = Boolean(card.variants.effective);
-                        const mode = hasToggle ? (cardModes[card.id] || 'total') : 'total';
+                        const modeList = card.modes || Object.keys(card.variants);
+                        const hasToggle = modeList.length > 1;
+                        const mode = hasToggle ? (cardModes[card.id] || modeList[0]) : modeList[0];
                         const [label, cls, metricKey, color, formattedVal] = card.variants[mode];
+                        const isFatigueMetric = cls === 'fatigue' || cls === 'local-fatigue';
                         const vals = sparkSeriesA[metricKey];
                         return (
                           <div key={card.id} className={`metric-summary-card ${cls}`} onClick={() => { setSelectedMetricDetail(cls); }}>
@@ -1474,12 +1497,13 @@ const DashboardTab = ({
                                 <CardModeToggle
                                   cardId={card.id}
                                   mode={mode}
+                                  modes={modeList}
                                   onToggle={handleCardModeToggle}
                                 />
                               )}
                             </div>
                             <span className="metric-value">{formattedVal}</span>
-                            <TrendBadge values={vals} invertColor={cls === 'fatigue'} />
+                            <TrendBadge values={vals} invertColor={isFatigueMetric} />
                             {card.isBar ? (
                               <MetricBarSparkline values={vals} color={color} />
                             ) : (

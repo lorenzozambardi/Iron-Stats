@@ -15,6 +15,7 @@ const METRIC_UNITS = {
   'effective-tut': ' s',
   'sets': ' sets',
   'fatigue': '',
+  'local-fatigue': '',
 };
 
 const dashboardCardStyle = {
@@ -483,27 +484,48 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         };
       case 'fatigue':
         return {
-          title: 'Accumulated Fatigue',
-          subtitle: 'Rep-level neuromuscular fatigue model',
+          title: 'Systemic CNS Fatigue',
+          subtitle: 'Two-compartment neuromuscular model — systemic & axial stress',
           color: 'var(--color-fatigue)',
-          description: 'An advanced model tracking accumulated fatigue per repetition. Fatigue scales exponentially with proximity to failure (RPE) and linearly with repetition duration (TUT), accounting for exercise fatigue rating and rep types.',
+          description: 'Quantifies central nervous system and axial fatigue per set using a convex RIR effort decay kernel, sub-linear tempo scaling, convex exercise systemic weighting, decoupled beyond-failure multipliers, inter-set rest density, and intra-exercise set accumulation.',
           formulas: [
-            '\\text{Fatigue} = \\sum_{s \\in \\text{Sets}} \\left( \\sum_{i} T_i \\cdot 1.1^{R_i - 7.5} \\cdot F_e \\cdot K_i \\right) \\cdot D_m',
-            '\\text{Base Rep } i: \\; R_i = \\max(0, 10 - \\text{rir}_i), \\; K_i = 1.0',
-            '\\begin{aligned} \\text{Assisted Rep } i: \\; R_i &= 10.0 \\implies 1.1^{2.5} \\approx 1.27, \\\\ K_i &= 0.5 \\end{aligned}',
-            '\\begin{aligned} \\text{Partial Rep } i: \\; R_i &= 10.0 \\implies 1.1^{2.5} \\approx 1.27, \\\\ K_i &= 0.33, \\; T_i = 0.5\\,T_{\\text{assist}} \\end{aligned}'
+            '\\Phi_{\\text{sys}} = \\sum_{s \\in \\text{Sets}} 12 \\left(\\frac{F_e}{5}\\right)^{2.2} E_{\\text{sys},s} \\cdot \\rho_{\\text{rest},s} \\cdot \\psi_{\\text{set},s} \\cdot D_m',
+            'E_{\\text{sys},s} = \\sum_{j=0}^{n_b-1} e^{-0.45\\,\\text{RIR}_j} \\tilde{\\tau}_j + 1.15\\sum_{a} \\tilde{\\tau}_a + 0.25\\sum_{p} \\tilde{\\tau}_p',
+            '\\tilde{\\tau}_i = \\left(\\frac{T_i}{3.0}\\right)^{0.30}, \\quad \\rho_{\\text{rest},s} = 1 + \\mathbb{I}[i_s > 0 \\lor \\text{drop}]\\,0.45\\,e^{-r_{\\text{eff}}/60}, \\quad \\psi_{\\text{set},s} = 1 + 0.06\\,i_s'
           ],
           variables: [
-            { symbol: '\\text{Fatigue}', desc: 'Accumulated fatigue units for the targeted muscles.' },
-            { symbol: 'T_i', desc: 'Duration of repetition i (seconds).' },
-            { symbol: '\\text{rir}_i', desc: 'Instantaneous Reps in Reserve on base repetition i: (10 - RPE_s) + (R_{base,s} - 1 - i) for 0-indexed i.' },
-            { symbol: 'R_i', desc: 'RPE equivalent score for rep i (max(0, 10 - rir_i) for base reps; 10.0 for past-failure assisted and partial reps).' },
-            { symbol: '1.1^{R_i - 7.5}', desc: 'Exponential multiplier penalizing high-intensity reps close to failure.' },
-            { symbol: 'F_e', desc: 'Exercise-specific fatigue rating (F_e >= 0; UI editor bounds 0 to 10) representing systemic and joint stress.' },
-            { symbol: 'K_i', desc: 'Repetition type penalty factor: base = 1.0, assisted = 0.5, partial = 0.33.' },
+            { symbol: '\\Phi_{\\text{sys}}', desc: 'Accumulated systemic (CNS and axial) fatigue units projected onto the queried muscles.' },
+            { symbol: 'F_e', desc: 'Exercise-specific systemic fatigue rating (0–10); raised to the 2.2 power to separate axial compounds from supported machines and isolations.' },
+            { symbol: '\\text{RIR}_j', desc: 'Instantaneous Reps in Reserve on base rep j: (10 - RPE_s) + (n_b - 1 - j). Convex decay e^{-0.45 RIR} suppresses low-RPE early reps.' },
+            { symbol: '\\tilde{\\tau}_i', desc: 'Sub-linear normalized rep duration (T_i / 3.0)^{0.30}, preventing slow tempos from linearly inflating systemic fatigue.' },
+            { symbol: '1.15, \\; 0.25', desc: 'Decoupled beyond-failure systemic weights: forced/assisted reps incur superlinear cost (1.15x), while stretched partials carry modest CNS cost (0.25x).' },
+            { symbol: '\\rho_{\\text{rest},s}', desc: 'Rest-density multiplier using effective rest r_eff (0s for dropset continuations, otherwise logged rest in seconds).' },
+            { symbol: '\\psi_{\\text{set},s}', desc: 'Intra-exercise set accumulation factor for 0-indexed set index i_s.' },
             { symbol: 'D_m', desc: 'Target muscle group distribution coefficient.' }
           ],
-          example: 'A high-fatigue movement like Squats (Fe = 9.5) taken to failure (RPE 10) will generate exponentially higher fatigue values on its final repetitions compared to a low-fatigue movement like Lateral Raises (Fe = 3.0) done with 2 reps in reserve.'
+          example: 'A heavy axial lift like RDL (Fe = 8.5, 6 reps) scores dramatically higher systemic CNS fatigue per set than chest-supported machines (Fe = 5.4) or forearm work at RIR 2.5 (Fe = 2.2), even when the lighter movement uses higher reps or slower eccentrics.'
+        };
+      case 'local-fatigue':
+        return {
+          title: 'Local Tissue Fatigue',
+          subtitle: 'Two-compartment neuromuscular model — peripheral & stretch strain',
+          color: 'var(--color-local-fatigue)',
+          description: 'Quantifies peripheral muscular fatigue and local tissue strain independently of systemic axial load. Incorporates a per-rep metabolic floor for higher-rep sets, elevated lengthened-partial weighting, Gauss–Legendre stretched-ROM fraction from the exercise Bézier profile, and single-joint local concentration.',
+          formulas: [
+            '\\Phi_{\\text{loc}} = \\sum_{s \\in \\text{Sets}} 10 \\left(1 + 0.40\\,\\bar{A}_{\\text{stretch}}(e)\\right)\\left(1 + 0.10\\,\\mathbb{I}_{\\text{iso}}\\right) E_{\\text{loc},s} \\cdot \\rho_{\\text{rest},s} \\cdot \\psi_{\\text{set},s} \\cdot D_m',
+            'E_{\\text{loc},s} = \\sum_{j=0}^{n_b-1} \\left(e^{-0.45\\,\\text{RIR}_j} + 0.06\\right) \\tilde{\\tau}_j + 1.25\\sum_{a} \\tilde{\\tau}_a + 0.55\\sum_{p} \\tilde{\\tau}_p',
+            '\\bar{A}_{\\text{stretch}}(e) = \\sum_{m} M_{e,m}\\,\\frac{\\int_0^{1/3} B_{e,m}(x)\\,dx}{I_{\\text{GL3},e,m}}'
+          ],
+          variables: [
+            { symbol: '\\Phi_{\\text{loc}}', desc: 'Accumulated peripheral and tissue fatigue units for the targeted muscles.' },
+            { symbol: '\\bar{A}_{\\text{stretch}}(e)', desc: 'Magnitude-weighted stretched-ROM tension fraction in [0, 1/3] computed via exact 3-point Gauss–Legendre quadrature.' },
+            { symbol: '\\mathbb{I}_{\\text{iso}}', desc: 'Indicator equal to 1 for single-joint isolation exercises (concentrating local mechanical strain on the prime mover).' },
+            { symbol: '0.06', desc: 'Per-rep metabolic floor reflecting greater peripheral fatigue accumulation during higher-repetition sets taken close to failure.' },
+            { symbol: '1.25, \\; 0.55', desc: 'Local peripheral weights for forced/assisted reps (1.25x) and lengthened partials (0.55x).' },
+            { symbol: '\\rho_{\\text{rest},s}, \\; \\psi_{\\text{set},s}', desc: 'Rest-density multiplier and intra-exercise set accumulation factor.' },
+            { symbol: 'D_m', desc: 'Target muscle group distribution coefficient.' }
+          ],
+          example: 'High-effort stretch-biased isolations like Leg Extensions, DB Flies, or Standing Calf Raises with lengthened partials generate minimal systemic CNS fatigue while scoring high local peripheral fatigue on the target muscle.'
         };
       case 'sets':
         return {
@@ -644,7 +666,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
                 <div style={dashboardCardStyle}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                     <h3 style={sectionLabelStyle}>Trend</h3>
-                    <TrendBadge values={pts} invertColor={activeMetric === 'fatigue'} />
+                    <TrendBadge values={pts} invertColor={activeMetric === 'fatigue' || activeMetric === 'local-fatigue'} />
                   </div>
                   <div style={{
                     display: 'flex',

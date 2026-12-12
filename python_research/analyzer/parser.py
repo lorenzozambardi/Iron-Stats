@@ -5,7 +5,11 @@ import re
 import sys
 
 from .constants import HARD_MAP, SORTED_HARD_MAP_KEYS
-from .metrics import calculate_set_fatigue, calculate_set_tuts, compute_effective_tut
+from .metrics import (
+    calculate_set_fatigue_components,
+    calculate_set_tuts,
+    compute_effective_tut,
+)
 from .models import Exercise, SetData, WeekData, WorkoutExercise, coerce_muscles_distr
 
 
@@ -522,6 +526,7 @@ def analyze_workout_log(
                                         partial_reps=s.partial_reps,
                                         rpe=s.rpe,
                                         fatigue=s.fatigue,
+                                        local_fatigue=s.local_fatigue,
                                         dropset_id=s.dropset_id,
                                         tuts=list(s.tuts),
                                     )
@@ -531,7 +536,14 @@ def analyze_workout_log(
                     if not parsed_sets:
                         continue
 
-                    for s in parsed_sets:
+                    ex_obj = current_exercise.exercise_obj
+                    ex_stretch = ex_obj.stretch_fraction() if ex_obj else 0.3333
+                    ex_fat = ex_obj.fatigue if ex_obj else 5.0
+                    ex_lc = ex_obj.load_coeff if ex_obj else 0.5
+                    ex_iso = ex_obj.is_isolation if ex_obj else False
+                    prev_ds_id: str | None = None
+                    for set_idx, s in enumerate(parsed_sets):
+                        is_ds_cont = bool(s.dropset_id and s.dropset_id == prev_ds_id)
                         tuts = (
                             s.tuts
                             if s.tuts is not None and len(s.tuts) > 0
@@ -549,8 +561,8 @@ def analyze_workout_log(
                         s.tuts = list(tuts)
                         s.total_tut = sum(s.tuts)
                         s.effective_tut = compute_effective_tut(s.tuts, s.base_reps, s.rpe)
-                        if s.fatigue == 0.0:
-                            s.fatigue = calculate_set_fatigue(
+                        if s.fatigue == 0.0 or s.local_fatigue == 0.0:
+                            comp_sys, comp_loc = calculate_set_fatigue_components(
                                 base_reps=s.base_reps,
                                 assisted_reps=s.assisted_reps,
                                 partial_reps=s.partial_reps,
@@ -559,10 +571,20 @@ def analyze_workout_log(
                                 shortening_pause=current_exercise.shortening_pause,
                                 eccentric=current_exercise.eccentric,
                                 lengthening_pause=current_exercise.lengthening_pause,
-                                fatigue=current_exercise.exercise_obj.fatigue if current_exercise.exercise_obj else 5.0,
-                                load_coeff=current_exercise.exercise_obj.load_coeff if current_exercise.exercise_obj else 0.5,
+                                fatigue=ex_fat,
+                                load_coeff=ex_lc,
                                 tuts=s.tuts,
+                                set_index=set_idx,
+                                rest_seconds=float(current_exercise.rest_seconds),
+                                is_dropset=is_ds_cont,
+                                stretch_fraction=ex_stretch,
+                                is_isolation=ex_iso,
                             )
+                            if s.fatigue == 0.0:
+                                s.fatigue = comp_sys
+                            if s.local_fatigue == 0.0:
+                                s.local_fatigue = comp_loc
+                        prev_ds_id = s.dropset_id
 
                     current_exercise.weeks.append(
                         WeekData(week_num=current_week, sets=parsed_sets)

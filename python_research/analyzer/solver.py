@@ -7,13 +7,38 @@ from typing import Any
 import numpy as np
 
 try:
-    from .constants import COEFF_PARTIAL, MUSCLES
+    from .constants import (
+        COEFF_PARTIAL,
+        FATIGUE_BETA_PART_SYS,
+        FATIGUE_REST_AMP,
+        FATIGUE_REST_TAU,
+        FATIGUE_RIR_DECAY,
+        FATIGUE_SET_ACC,
+        FATIGUE_SYS_EXP,
+        FATIGUE_SYS_SCALE,
+        FATIGUE_TUT_EXP,
+        MUSCLES,
+    )
     from .models import Exercise, exercises_list
 except ImportError:
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from analyzer.constants import COEFF_PARTIAL, MUSCLES
+    from analyzer.constants import (
+        COEFF_PARTIAL,
+        FATIGUE_BETA_PART_SYS,
+        FATIGUE_REST_AMP,
+        FATIGUE_REST_TAU,
+        FATIGUE_RIR_DECAY,
+        FATIGUE_SET_ACC,
+        FATIGUE_SYS_EXP,
+        FATIGUE_SYS_SCALE,
+        FATIGUE_TUT_EXP,
+        MUSCLES,
+    )
     from analyzer.models import Exercise, exercises_list
+
+_SOLVER_RIR_DENOM = 1.0 - math.exp(-FATIGUE_RIR_DECAY)
+_SOLVER_PART_SYS_SCALE = FATIGUE_BETA_PART_SYS * (0.5 ** FATIGUE_TUT_EXP)
 
 
 # --- TARGET CURVES GENERATORS ---
@@ -36,7 +61,7 @@ def get_target_curve(curve_type: str, resolution: int = 50) -> np.ndarray:
         return np.ones(resolution)
 
 # --- REST CALCULATOR ---
-def calculate_rest(fatigue: float) -> str:
+def _rest_seconds_from_fatigue(fatigue: float) -> float:
     if fatigue <= 2.0:
         mins = 1.0
     elif fatigue <= 7.0:
@@ -48,10 +73,43 @@ def calculate_rest(fatigue: float) -> str:
         mins = 3.0 + (capped_fatigue - 7.0) * (0.5 / 3.0)
 
     rounded_mins = math.floor(mins * 2.0 + 0.5) / 2.0
+    return rounded_mins * 60.0
+
+
+def calculate_rest(fatigue: float) -> str:
+    rounded_mins = _rest_seconds_from_fatigue(fatigue) / 60.0
     if rounded_mins == int(rounded_mins):
         return f"{int(rounded_mins)}'"
     else:
         return f"{int(rounded_mins)}'30\""
+
+
+def _set_systemic_fatigue(
+    base_reps: int,
+    partial_reps: int,
+    rpe: float,
+    ex_fatigue: float,
+    set_index: int = 0,
+    rest_seconds: float = 120.0,
+) -> float:
+    """O(1) closed-form v2 systemic fatigue surrogate at canonical 1-0-2-0 tempo (tau_0 = 3.0s)."""
+    rpe_c = min(10.0, max(0.0, float(rpe)))
+    eff = 0.0
+    if base_reps > 0:
+        eff += math.exp(-FATIGUE_RIR_DECAY * (10.0 - rpe_c)) * (
+            (1.0 - math.exp(-FATIGUE_RIR_DECAY * base_reps)) / _SOLVER_RIR_DENOM
+        )
+    if partial_reps > 0:
+        eff += partial_reps * _SOLVER_PART_SYS_SCALE
+    idx = max(0, int(set_index))
+    rho_rest = (
+        1.0 + FATIGUE_REST_AMP * math.exp(-max(0.0, float(rest_seconds)) / FATIGUE_REST_TAU)
+        if idx > 0
+        else 1.0
+    )
+    set_acc = 1.0 + FATIGUE_SET_ACC * idx
+    s_sys = (max(0.0, float(ex_fatigue)) / 5.0) ** FATIGUE_SYS_EXP
+    return FATIGUE_SYS_SCALE * s_sys * eff * rho_rest * set_acc
 
 
 def _set_tuts(base_reps: int, partial_reps: int, rpe: float) -> tuple[float, float]:
@@ -327,7 +385,7 @@ class WorkoutSolver:
         For fast SA evaluation, lightweight surrogates replace full logbook metrics:
         - Load: RPE-aware normalized Epley estimate ``(100 / (1 + 0.033 * (base_reps + max(0, 10 - rpe)))) * load_coeff``.
         - TUT: RIR-slowdown dynamic TUT at default ``1-0-2-0`` tempo (distinct from ``E_vol``).
-        - Fatigue: linear ``total_reps * fatigue`` (dimensionally consistent with ``ex.fatigue``).
+        - Fatigue: O(1) closed-form v2 systemic CNS surrogate (convex ``(F_ex/5)^2.2``, RIR-decaying geometric sum, rest density, and set accumulation).
         """
         total_vol = 0.0
         eff_vol = 0.0
@@ -364,8 +422,9 @@ class WorkoutSolver:
                 ex_fatigue = 0.0
                 ex_base_reps = 0.0
                 ex_partial_reps = 0.0
-                
-                for s in sched_ex.sets:
+                ex_rest_sec = _rest_seconds_from_fatigue(ex.fatigue)
+
+                for s_idx, s in enumerate(sched_ex.sets):
                     s_total = s.total_reps
                     s_eff = s.effective_reps
                     
@@ -382,7 +441,9 @@ class WorkoutSolver:
                     total_tut += s_tot_tut
                     eff_tut += s_eff_tut
                     
-                    ex_fatigue += s_total * ex.fatigue
+                    ex_fatigue += _set_systemic_fatigue(
+                        s.base_reps, s.partial_reps, s.rpe, ex.fatigue, s_idx, ex_rest_sec
+                    )
                     
                     ex_base_reps += s.base_reps
                     ex_partial_reps += s.partial_reps
@@ -466,7 +527,12 @@ class WorkoutSolver:
         if len(daily_fatigue) > 1:
             max_set_vol = self.config.max_reps + COEFF_PARTIAL * 6.0
             max_day_vol = self.config.max_ex * self.config.max_sets * max_set_vol
-            max_day_fatigue = max_day_vol * self.max_ex_fatigue
+            max_day_fatigue = self.config.max_ex * sum(
+                _set_systemic_fatigue(
+                    self.config.max_reps, 6, 10.0, self.max_ex_fatigue, s_idx, 60.0
+                )
+                for s_idx in range(self.config.max_sets)
+            )
             max_var_f = (max_day_fatigue / 2.0)**2
             var_fatigue = np.var(daily_fatigue)
             norm_var_f = var_fatigue / max_var_f if max_var_f > 0 else 0.0

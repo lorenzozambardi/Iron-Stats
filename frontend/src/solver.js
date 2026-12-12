@@ -1,8 +1,20 @@
 import defaultExercises from './defaultExercises.json';
 import { bezierArea, bezierPartialFraction, solveBezierY, validateBezierProfile } from './components/helpers';
-import { MUSCLES } from './parser';
+import {
+    MUSCLES,
+    FATIGUE_RIR_DECAY,
+    FATIGUE_TUT_EXP,
+    FATIGUE_SYS_EXP,
+    FATIGUE_SYS_SCALE,
+    FATIGUE_BETA_PART_SYS,
+    FATIGUE_REST_AMP,
+    FATIGUE_REST_TAU,
+    FATIGUE_SET_ACC,
+} from './parser';
 
 const COEFF_PARTIAL = 0.33;
+const SOLVER_RIR_DENOM = 1.0 - Math.exp(-FATIGUE_RIR_DECAY);
+const SOLVER_PART_SYS_SCALE = FATIGUE_BETA_PART_SYS * Math.pow(0.5, FATIGUE_TUT_EXP);
 
 // --- TARGET CURVES GENERATORS ---
 function getTargetCurve(curveType, resolution = 50) {
@@ -84,7 +96,7 @@ function setTuts(baseReps, partialReps, rpe) {
 }
 
 // --- REST CALCULATOR ---
-export function calculateRest(fatigue) {
+function restSecondsFromFatigue(fatigue) {
     let mins;
     if (fatigue <= 2.0) {
         mins = 1.0;
@@ -94,13 +106,36 @@ export function calculateRest(fatigue) {
         const cappedFatigue = Math.min(10.0, fatigue);
         mins = 3.0 + (cappedFatigue - 7.0) * (0.5 / 3.0);
     }
-    
     const roundedMins = Math.round(mins * 2) / 2;
+    return roundedMins * 60.0;
+}
+
+export function calculateRest(fatigue) {
+    const roundedMins = restSecondsFromFatigue(fatigue) / 60.0;
     if (roundedMins === Math.floor(roundedMins)) {
         return `${Math.floor(roundedMins)}'`;
     } else {
         return `${Math.floor(roundedMins)}'30"`;
     }
+}
+
+function setSystemicFatigue(baseReps, partialReps, rpe, exFatigue, setIndex = 0, restSeconds = 120.0) {
+    const rpeC = Math.min(10.0, Math.max(0.0, rpe));
+    let eff = 0.0;
+    if (baseReps > 0) {
+        eff += Math.exp(-FATIGUE_RIR_DECAY * (10.0 - rpeC)) *
+            ((1.0 - Math.exp(-FATIGUE_RIR_DECAY * baseReps)) / SOLVER_RIR_DENOM);
+    }
+    if (partialReps > 0) {
+        eff += partialReps * SOLVER_PART_SYS_SCALE;
+    }
+    const idx = Math.max(0, Math.trunc(setIndex || 0));
+    const rhoRest = idx > 0
+        ? (1.0 + FATIGUE_REST_AMP * Math.exp(-Math.max(0.0, restSeconds) / FATIGUE_REST_TAU))
+        : 1.0;
+    const setAcc = 1.0 + FATIGUE_SET_ACC * idx;
+    const sSys = Math.pow(Math.max(0.0, exFatigue) / 5.0, FATIGUE_SYS_EXP);
+    return FATIGUE_SYS_SCALE * sSys * eff * rhoRest * setAcc;
 }
 
 // --- CLASSES ---
@@ -462,7 +497,7 @@ export class WorkoutSolver {
      * Fast SA surrogates:
      * - Load: RPE-aware normalized Epley ``(100 / (1 + 0.033 * (base_reps + max(0, 10 - rpe)))) * load_coeff``.
      * - TUT: RIR-slowdown dynamic TUT at default ``1-0-2-0`` tempo (distinct from ``E_vol``).
-     * - Fatigue: linear ``total_reps * fatigue`` (dimensionally consistent with ``ex.fatigue``).
+     * - Fatigue: O(1) closed-form v2 systemic CNS surrogate (convex ``(F_ex/5)^2.2``, RIR geometric sum, rest density, set accumulation).
      */
     evaluateWorkout(state) {
         let totalVol = 0.0, effVol = 0.0;
@@ -500,8 +535,10 @@ export class WorkoutSolver {
 
                 let exFatigue = 0.0;
                 let exBaseReps = 0.0, exPartialReps = 0.0;
+                const exRestSec = restSecondsFromFatigue(ex.fatigue);
 
-                for (const s of schedEx.sets) {
+                for (let sIdx = 0; sIdx < schedEx.sets.length; sIdx++) {
+                    const s = schedEx.sets[sIdx];
                     const sTotal = s.total_reps;
                     const sEff = s.effective_reps;
 
@@ -518,7 +555,7 @@ export class WorkoutSolver {
                     totalTut += sTotTut;
                     effTut += sEffTut;
 
-                    exFatigue += sTotal * ex.fatigue;
+                    exFatigue += setSystemicFatigue(s.base_reps, s.partial_reps, s.rpe, ex.fatigue, sIdx, exRestSec);
 
                     exBaseReps += s.base_reps;
                     exPartialReps += s.partial_reps;
@@ -654,7 +691,11 @@ export class WorkoutSolver {
         if (dailyFatigue.length > 1) {
             const maxSetVol = this.config.max_reps + COEFF_PARTIAL * 6.0;
             const maxDayVol = this.config.max_ex * this.config.max_sets * maxSetVol;
-            const maxDayFatigue = maxDayVol * this.max_ex_fatigue;
+            let maxExFat = 0.0;
+            for (let sIdx = 0; sIdx < this.config.max_sets; sIdx++) {
+                maxExFat += setSystemicFatigue(this.config.max_reps, 6, 10.0, this.max_ex_fatigue, sIdx, 60.0);
+            }
+            const maxDayFatigue = this.config.max_ex * maxExFat;
             const maxVarF = (maxDayFatigue * 0.5) * (maxDayFatigue * 0.5);
             
             const meanF = dailyFatigue.reduce((a, b) => a + b, 0) / dailyFatigue.length;

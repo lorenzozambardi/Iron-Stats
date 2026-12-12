@@ -1,9 +1,28 @@
 
+import math
 from typing import Any
 
 import numpy as np
 
-from .constants import COEFF_ASSISTED, COEFF_PARTIAL, MUSCLES
+from .constants import (
+    FATIGUE_BETA_ASS_LOC,
+    FATIGUE_BETA_ASS_SYS,
+    FATIGUE_BETA_PART_LOC,
+    FATIGUE_BETA_PART_SYS,
+    FATIGUE_ISO_BONUS,
+    FATIGUE_LOC_SCALE,
+    FATIGUE_MET_FLOOR,
+    FATIGUE_REST_AMP,
+    FATIGUE_REST_TAU,
+    FATIGUE_RIR_DECAY,
+    FATIGUE_SET_ACC,
+    FATIGUE_STRETCH_WEIGHT,
+    FATIGUE_SYS_EXP,
+    FATIGUE_SYS_SCALE,
+    FATIGUE_TUT_EXP,
+    FATIGUE_TUT_REF,
+    MUSCLES,
+)
 from .models import WorkoutExercise
 
 
@@ -77,6 +96,107 @@ def compute_effective_tut(
     return base_tut + extended_tut
 
 
+def calculate_set_fatigue_components(
+    base_reps: int,
+    assisted_reps: int,
+    partial_reps: int,
+    rpe: float,
+    concentric: float,
+    shortening_pause: float,
+    eccentric: float,
+    lengthening_pause: float,
+    fatigue: float,
+    load_coeff: float = 1.0,
+    tuts: list[float] | np.ndarray | None = None,
+    set_index: int = 0,
+    rest_seconds: float = 120.0,
+    is_dropset: bool = False,
+    stretch_fraction: float = 0.3333,
+    is_isolation: bool = False,
+) -> tuple[float, float]:
+    """
+    Two-compartment neuromuscular fatigue model returning (systemic_fatigue, local_fatigue).
+
+    - Systemic (CNS / axial) fatigue uses a convex RIR effort kernel ``exp(-k * RIR)``,
+      sub-linear TUT scaling ``(tau / tau_ref)^gamma``, convex systemic exercise scaling
+      ``(F_ex / 5)^p``, and decoupled beyond-failure weights (higher cost for forced/assisted
+      reps, lower systemic cost for lengthened partials), modulated by rest density and
+      intra-exercise set accumulation.
+    - Local (peripheral / tissue) fatigue adds a per-rep metabolic floor, higher lengthened-partial
+      weighting, stretched-ROM mechanical strain from the exercise's Bezier profile, and
+      single-joint local concentration. (`load_coeff` is retained for API compatibility.)
+    """
+    _ = load_coeff
+    rpe_clamped = min(10.0, max(0.0, float(rpe)))
+    actual_tuts = (
+        np.asarray(tuts, dtype=float)
+        if tuts is not None and len(tuts) > 0
+        else np.asarray(
+            calculate_set_tuts(
+                base_reps,
+                assisted_reps,
+                partial_reps,
+                rpe_clamped,
+                concentric,
+                shortening_pause,
+                eccentric,
+                lengthening_pause,
+            ),
+            dtype=float,
+        )
+    )
+
+    eff_sys = 0.0
+    eff_loc = 0.0
+
+    if base_reps > 0 and len(actual_tuts) > 0:
+        n_base = min(base_reps, len(actual_tuts))
+        j = np.arange(n_base, dtype=float)
+        rir = (10.0 - rpe_clamped) + (base_reps - 1 - j)
+        g_rir = np.exp(-FATIGUE_RIR_DECAY * rir)
+        tau_scale = np.power(np.maximum(0.0, actual_tuts[:n_base]) / FATIGUE_TUT_REF, FATIGUE_TUT_EXP)
+        eff_sys += float(np.sum(g_rir * tau_scale))
+        eff_loc += float(np.sum((g_rir + FATIGUE_MET_FLOOR) * tau_scale))
+
+    if assisted_reps > 0 and len(actual_tuts) > base_reps:
+        n_ass = min(assisted_reps, len(actual_tuts) - base_reps)
+        tau_scale_ass = np.power(
+            np.maximum(0.0, actual_tuts[base_reps : base_reps + n_ass]) / FATIGUE_TUT_REF,
+            FATIGUE_TUT_EXP,
+        )
+        sum_ass = float(np.sum(tau_scale_ass))
+        eff_sys += FATIGUE_BETA_ASS_SYS * sum_ass
+        eff_loc += FATIGUE_BETA_ASS_LOC * sum_ass
+
+    if partial_reps > 0 and len(actual_tuts) > base_reps + assisted_reps:
+        start_idx = base_reps + assisted_reps
+        n_part = min(partial_reps, len(actual_tuts) - start_idx)
+        tau_scale_part = np.power(
+            np.maximum(0.0, actual_tuts[start_idx : start_idx + n_part]) / FATIGUE_TUT_REF,
+            FATIGUE_TUT_EXP,
+        )
+        sum_part = float(np.sum(tau_scale_part))
+        eff_sys += FATIGUE_BETA_PART_SYS * sum_part
+        eff_loc += FATIGUE_BETA_PART_LOC * sum_part
+
+    idx = max(0, int(set_index))
+    r_eff = 0.0 if is_dropset else max(0.0, float(rest_seconds))
+    rho_rest = (
+        1.0 + FATIGUE_REST_AMP * math.exp(-r_eff / FATIGUE_REST_TAU)
+        if (idx > 0 or is_dropset)
+        else 1.0
+    )
+    set_acc = 1.0 + FATIGUE_SET_ACC * idx
+
+    s_sys = (max(0.0, float(fatigue)) / 5.0) ** FATIGUE_SYS_EXP
+    sf = min(1.0, max(0.0, float(stretch_fraction)))
+    s_loc = (1.0 + FATIGUE_STRETCH_WEIGHT * sf) * (1.0 + FATIGUE_ISO_BONUS if is_isolation else 1.0)
+
+    systemic = FATIGUE_SYS_SCALE * s_sys * eff_sys * rho_rest * set_acc
+    local = FATIGUE_LOC_SCALE * s_loc * eff_loc * rho_rest * set_acc
+    return float(systemic), float(local)
+
+
 def calculate_set_fatigue(
     base_reps: int,
     assisted_reps: int,
@@ -89,67 +209,32 @@ def calculate_set_fatigue(
     fatigue: float,
     load_coeff: float = 1.0,
     tuts: list[float] | np.ndarray | None = None,
+    set_index: int = 0,
+    rest_seconds: float = 120.0,
+    is_dropset: bool = False,
+    stretch_fraction: float = 0.3333,
+    is_isolation: bool = False,
 ) -> float:
-    """
-    Calculates the total fatigue generated by a set.
-
-    Fatigue is proportional to Time Under Tension (TUT), the exercise's intrinsic
-    fatigue rating (`fatigue`), and an exponential RPE multiplier. (`load_coeff`
-    is retained in the signature for API compatibility; it scales weighted tonnage,
-    not CNS fatigue, so heavy low-coeff lifts like Squat/Deadlift are not inverted
-    below isolation exercises.)
-    """
-    _ = load_coeff
-    rpe = min(10.0, max(0.0, float(rpe)))
-    actual_tuts = (
-        np.asarray(tuts)
-        if tuts is not None and len(tuts) > 0
-        else calculate_set_tuts(
-            base_reps,
-            assisted_reps,
-            partial_reps,
-            rpe,
-            concentric,
-            shortening_pause,
-            eccentric,
-            lengthening_pause,
-        )
+    """Return systemic (CNS / axial) fatigue for a set."""
+    systemic, _ = calculate_set_fatigue_components(
+        base_reps=base_reps,
+        assisted_reps=assisted_reps,
+        partial_reps=partial_reps,
+        rpe=rpe,
+        concentric=concentric,
+        shortening_pause=shortening_pause,
+        eccentric=eccentric,
+        lengthening_pause=lengthening_pause,
+        fatigue=fatigue,
+        load_coeff=load_coeff,
+        tuts=tuts,
+        set_index=set_index,
+        rest_seconds=rest_seconds,
+        is_dropset=is_dropset,
+        stretch_fraction=stretch_fraction,
+        is_isolation=is_isolation,
     )
-
-    total_fat = 0.0
-
-    if base_reps > 0 and len(actual_tuts) > 0:
-        n_base = min(base_reps, len(actual_tuts))
-        j = np.arange(n_base)
-        rir = (10.0 - rpe) + (base_reps - 1 - j)
-        rep_rpe = np.maximum(0.0, 10.0 - rir)
-        rpe_mult = 1.1 ** (rep_rpe - 7.5)
-
-        total_fat += float(np.sum(actual_tuts[:n_base] * rpe_mult)) * fatigue
-
-    if assisted_reps > 0 and len(actual_tuts) > base_reps:
-        n_ass = min(assisted_reps, len(actual_tuts) - base_reps)
-        # Assisted and partial reps are forced past failure (~RPE 10.0), so they take the failure multiplier.
-        failure_rpe_mult = 1.1 ** (10.0 - 7.5)
-        total_fat += (
-            float(np.sum(actual_tuts[base_reps : base_reps + n_ass]))
-            * failure_rpe_mult
-            * fatigue
-            * COEFF_ASSISTED
-        )
-
-    if partial_reps > 0 and len(actual_tuts) > base_reps + assisted_reps:
-        start_idx = base_reps + assisted_reps
-        n_part = min(partial_reps, len(actual_tuts) - start_idx)
-        failure_rpe_mult = 1.1 ** (10.0 - 7.5)
-        total_fat += (
-            float(np.sum(actual_tuts[start_idx : start_idx + n_part]))
-            * failure_rpe_mult
-            * fatigue
-            * COEFF_PARTIAL
-        )
-
-    return float(total_fat)
+    return systemic
 
 
 def calculate_metrics(
@@ -219,11 +304,16 @@ def calculate_metrics(
                 eff_weighted_ton = eff_ton * ex.load_coeff
                 eff_reps = float(np.sum(eff_reps_arr))
                 
-                total_fat = sum(
-                    (
-                        s.fatigue
-                        if s.fatigue > 0.0
-                        else calculate_set_fatigue(
+                ex_stretch = ex.stretch_fraction()
+                total_fat = 0.0
+                total_loc_fat = 0.0
+                prev_ds_id: str | None = None
+                for set_idx, s in enumerate(w_data.sets):
+                    is_ds_cont = bool(s.dropset_id and s.dropset_id == prev_ds_id)
+                    if s.fatigue > 0.0 and s.local_fatigue > 0.0:
+                        set_sys, set_loc = s.fatigue, s.local_fatigue
+                    else:
+                        comp_sys, comp_loc = calculate_set_fatigue_components(
                             base_reps=s.base_reps,
                             assisted_reps=s.assisted_reps,
                             partial_reps=s.partial_reps,
@@ -235,10 +325,19 @@ def calculate_metrics(
                             fatigue=ex.fatigue,
                             load_coeff=ex.load_coeff,
                             tuts=s.tuts,
+                            set_index=set_idx,
+                            rest_seconds=float(w_ex.rest_seconds),
+                            is_dropset=is_ds_cont,
+                            stretch_fraction=ex_stretch,
+                            is_isolation=ex.is_isolation,
                         )
-                    )
-                    for s in w_data.sets
-                ) * distr_sum
+                        set_sys = s.fatigue if s.fatigue > 0.0 else comp_sys
+                        set_loc = s.local_fatigue if s.local_fatigue > 0.0 else comp_loc
+                    total_fat += set_sys
+                    total_loc_fat += set_loc
+                    prev_ds_id = s.dropset_id
+                total_fat *= distr_sum
+                total_loc_fat *= distr_sum
                 
                 total_tut = 0.0
                 effective_tut = 0.0
@@ -278,6 +377,7 @@ def calculate_metrics(
                         "Weighted Tonnage": weighted_ton,
                         "Eff Weighted Tonnage": eff_weighted_ton,
                         "Fatigue": total_fat,
+                        "Local Fatigue": total_loc_fat,
                         "Eff Reps": eff_reps,
                         "TUT": total_tut,
                         "Eff TUT": effective_tut,
@@ -291,6 +391,7 @@ def calculate_metrics(
                         "weightedTonnage": weighted_ton,
                         "effectiveWeightedTonnage": eff_weighted_ton,
                         "fatigue": total_fat,
+                        "localFatigue": total_loc_fat,
                         "effectiveReps": eff_reps,
                         "totalTut": total_tut,
                         "effectiveTut": effective_tut,

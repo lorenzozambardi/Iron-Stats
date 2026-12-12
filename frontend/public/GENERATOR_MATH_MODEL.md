@@ -52,8 +52,9 @@ The UI applies Softmax normalization so $\sum_{i} w_i = 1.0$, and sets ideal eff
     $$E_{\text{distr}} = \frac{1}{2.0} \sum_{m} \left( \frac{W_m}{\sum_{m'} W_{m'}} - \text{Target}_{\text{global}}(m) \right)^2$$
 6.  **Variety Error:**
     $$E_{\text{variety}} = \left( 1 - \frac{\text{Unique Exercises}}{\text{Total Exercises}} \right)^2$$
-7.  **Daily Balance Error:** Population variance of daily fatigue and daily volume normalized by conservative Popoviciu bounds $(F_{\max}/2)^2$ and $(V_{\max}/2)^2$ (equal to $0$ when $D \le 1$, and strictly $< 1$—at most $0.9248$ under default configuration—because $V_d \ge N_{\min} S_{\min} r_{\min} > 0$ and $F_d \ge (\min_e f_{\mathrm{base},e}) V_{\min} > 0$):
-    $$E_{\text{balance}} = \begin{cases} \frac{1}{2} \left( \frac{\mathrm{Var}_d(F_d)}{(F_{\max}/2)^2} + \frac{\mathrm{Var}_d(V_d)}{(V_{\max}/2)^2} \right), & D > 1 \\ 0, & D \le 1 \end{cases}$$
+7.  **Daily Balance Error:** Population variance of daily systemic CNS fatigue $F_d$ and daily volume $V_d$ normalized by conservative Popoviciu bounds $(F_{\max}/2)^2$ and $(V_{\max}/2)^2$ (equal to $0$ when $D \le 1$, and strictly $< 1$ because $V_d \ge N_{\min} S_{\min} r_{\min} > 0$ and $F_d > 0$). Each set's systemic fatigue uses the $\mathcal{O}(1)$ closed-form v2 CNS surrogate at canonical `1-0-2-0` tempo with the exercise's deterministic rest duration $r_e \in [60, 210]\,\text{s}$ and set index $i_s$:
+    $$\hat{\Phi}_{\text{sys}}(r, p, \mathrm{RPE}, F_e, i_s, r_e) = 12.0 \left(\frac{F_e}{5.0}\right)^{2.2} \left[e^{-0.45(10 - \mathrm{RPE}_c)}\frac{1 - e^{-0.45 r}}{1 - e^{-0.45}} + 0.25 \cdot 0.5^{0.30}\,p\right] \bigl(1 + \mathbb{I}[i_s > 0]\cdot 0.45\,e^{-r_e/60}\bigr)(1 + 0.06\,i_s)$$
+    $$F_{\max} = N_{\max} \sum_{s=0}^{S_{\max}-1} \hat{\Phi}_{\text{sys}}\bigl(R_{\max}, 6, 10.0, \max(10, \max_e F_e), s, 60\bigr), \qquad E_{\text{balance}} = \begin{cases} \frac{1}{2} \left( \frac{\mathrm{Var}_d(F_d)}{(F_{\max}/2)^2} + \frac{\mathrm{Var}_d(V_d)}{(V_{\max}/2)^2} \right), & D > 1 \\ 0, & D \le 1 \end{cases}$$
 
 ### 3.3 Calibrated Global Objective Function
 Prior to Simulated Annealing, $K$ random states estimate $s_i = 2\,\hat{\mu}(E_i)$ (guarded at $10^{-6}$ if zero; pass `calibrationSteps = 0` to disable). The solver minimizes:

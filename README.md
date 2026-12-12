@@ -13,7 +13,7 @@
 
 ## Abstract
 
-Conventional resistance-training analytics rely on coarse scalar aggregates—such as raw set count, repetition volume, and mechanical tonnage ($\text{load} \times \text{reps}$)—which treat all repetitions, loading profiles, and effort levels as physiologically equivalent. **Iron Stats** replaces these naive scalars with a unified computational framework that models resistance training over three coupled domains: **(i) continuous biomechanical tension fields**, parameterizing per-muscle resistance profiles across normalized Range of Motion (ROM) $x \in [0, 1]$ via area-normalized cubic Bézier curves; **(ii) physiological fatigue and stimulus dynamics**, quantifying High-Threshold Motor Unit (HTMU) recruitment through an RPE-gated effective-repetition threshold, RIR-dependent concentric Time Under Tension (TUT) slowdown, and exponential central nervous system (CNS) fatigue accumulation; and **(iii) constrained combinatorial optimization**, synthesizing balanced multi-day training mesocycles via calibrated scalarized Simulated Annealing. Paired with a domain-specific workout log parser and an interactive React/Vite client, Iron Stats bridges empirical training logbooks with reproducible quantitative exercise science.
+Conventional resistance-training analytics rely on coarse scalar aggregates—such as raw set count, repetition volume, and mechanical tonnage ($\text{load} \times \text{reps}$)—which treat all repetitions, loading profiles, and effort levels as physiologically equivalent. **Iron Stats** replaces these naive scalars with a unified computational framework that models resistance training over three coupled domains: **(i) continuous biomechanical tension fields**, parameterizing per-muscle resistance profiles across normalized Range of Motion (ROM) $x \in [0, 1]$ via area-normalized cubic Bézier curves; **(ii) physiological fatigue and stimulus dynamics**, quantifying High-Threshold Motor Unit (HTMU) recruitment through an RPE-gated effective-repetition threshold, RIR-dependent concentric Time Under Tension (TUT) slowdown, and a two-compartment neuromuscular fatigue model decoupling systemic CNS/axial stress from local peripheral tissue fatigue; and **(iii) constrained combinatorial optimization**, synthesizing balanced multi-day training mesocycles via calibrated scalarized Simulated Annealing. Paired with a domain-specific workout log parser and an interactive React/Vite client, Iron Stats bridges empirical training logbooks with reproducible quantitative exercise science.
 
 ---
 
@@ -23,7 +23,7 @@ Conventional resistance-training analytics rely on coarse scalar aggregates—su
 | :--- | :--- | :--- |
 | **Logbook Parser** | [`python_research/analyzer/parser.py`](python_research/analyzer/parser.py) | Parses compact markdown logs (`# Session`, dropsets, tempo `c-p_s-e-p_l`, RPE, `override:` directives) with alias and Levenshtein matching. |
 | **Biomechanical Models** | [`python_research/analyzer/models.py`](python_research/analyzer/models.py) | Defines `BezierProfile`, `Exercise` (with magnitude normalization), `SetData`, `WeekData`, and `WorkoutExercise`. |
-| **Metrics Engine** | [`python_research/analyzer/metrics.py`](python_research/analyzer/metrics.py) | Evaluates per-rep dynamic TUT (`calculate_set_tuts`), exponential CNS fatigue (`calculate_set_fatigue`), and filtered aggregations (`calculate_metrics`). |
+| **Metrics Engine** | [`python_research/analyzer/metrics.py`](python_research/analyzer/metrics.py) | Evaluates per-rep dynamic TUT (`calculate_set_tuts`), two-compartment systemic/local fatigue (`calculate_set_fatigue_components`, `calculate_set_fatigue`), and filtered aggregations (`calculate_metrics`). |
 | **SA Optimizer** | [`python_research/analyzer/solver.py`](python_research/analyzer/solver.py) | Implements `WorkoutSolver` with Monte Carlo scale calibration and Simulated Annealing over 7 normalized objectives. |
 | **CLI & Constants** | [`python_research/analyzer/cli.py`](python_research/analyzer/cli.py), [`constants.py`](python_research/analyzer/constants.py), [`scripts/Analyzer.py`](python_research/scripts/Analyzer.py) | Exposes `iron-stats` CLI filters (`--session`, `--week`, `--macro`, `--sub`, `--file`) and shared muscle/alias tables. |
 | **Interactive Client** | [`frontend/`](frontend/) | React/Vite/Capacitor app with live logbook parsing (`parser.js`), interactive Bézier editor, and client-side solver (`solver.js`). |
@@ -61,7 +61,7 @@ $$
 
 ---
 
-### 2. Effective Repetitions, Dynamic TUT & Exponential CNS Fatigue
+### 2. Effective Repetitions, Dynamic TUT & Two-Compartment Neuromuscular Fatigue
 
 Let a set consist of $n_b$ base repetitions (`base_reps`), $n_a$ assisted repetitions (`assisted_reps`), and $n_p$ partial repetitions (`partial_reps`) at $\text{RPE} \ge 0$ (default $9.0$; the solver mutates candidate RPEs within $[5.0, 10.0]$). With discount coefficients $\alpha_{\text{ass}} = 0.5$ (`COEFF_ASSISTED`) and $\alpha_{\text{part}} = 0.33$ (`COEFF_PARTIAL`) from [`constants.py`](python_research/analyzer/constants.py), total and HTMU-effective repetitions (`SetData` in [`models.py`](python_research/analyzer/models.py)) are:
 
@@ -92,10 +92,16 @@ $$
 
 Assisted repetitions take $\tau_0$, and partial repetitions take $0.5 \, \tau_0$.
 
-In `calculate_set_fatigue`, per-rep RPE is $\text{RPE}_j = \max(0, 10.0 - \text{RIR}_j)$, and CNS fatigue scales continuously as $\mu(\text{RPE}_j) = 1.1^{\text{RPE}_j - 7.5}$ for all $\text{RPE}_j \ge 0$. Weighted by exercise fatigue factor $F_{\text{ex}}$ (`fatigue`), total set fatigue is:
+In `calculate_set_fatigue_components` (with `calculate_set_fatigue` returning the systemic component), neuromuscular fatigue is separated into **Systemic CNS/Axial Fatigue** ($\Phi_{\text{sys}}$) and **Local Peripheral/Tissue Fatigue** ($\Phi_{\text{loc}}$). Using proximity-to-failure effort $g(\text{RIR}_j) = e^{-0.45\,\text{RIR}_j}$, sub-linear TUT scaling $\tilde{\tau}_i = (\max(0, \tau_i) / 3.0)^{0.30}$, rest density $\rho_{\text{rest}} = 1 + \mathbb{I}[i_s > 0 \lor \text{is\_dropset}] \cdot 0.45\,e^{-r_{\text{eff}}/60}$ ($r_{\text{eff}} = 0$ on dropset continuation segments, else exercise rest in seconds), set accumulation $\psi_{\text{set}} = 1 + 0.06\,i_s$, and magnitude-weighted stretched-ROM fraction $\bar{A}_{\text{stretch}}(e)$ (`Exercise.stretch_fraction()`):
 
 $$
-\Phi_{\text{set}} = F_{\text{ex}} \left[ \sum_{j=0}^{n_b - 1} \tau_j \, \mu(\text{RPE}_j) \;+\; \alpha_{\text{ass}} \, 1.1^{10.0 - 7.5} \, n_a \tau_0 \;+\; 0.5 \, \alpha_{\text{part}} \, 1.1^{10.0 - 7.5} \, n_p \tau_0 \right]
+E_{\text{sys}} = \sum_{j=0}^{n_b - 1} g(\text{RIR}_j)\,\tilde{\tau}_j + 1.15 \sum_{a} \tilde{\tau}_a + 0.25 \sum_{p} \tilde{\tau}_p, \qquad
+E_{\text{loc}} = \sum_{j=0}^{n_b - 1} \bigl(g(\text{RIR}_j) + 0.06\bigr)\,\tilde{\tau}_j + 1.25 \sum_{a} \tilde{\tau}_a + 0.55 \sum_{p} \tilde{\tau}_p
+$$
+
+$$
+\Phi_{\text{sys}} = 12.0 \left(\frac{F_{\text{ex}}}{5.0}\right)^{2.2} E_{\text{sys}} \, \rho_{\text{rest}} \, \psi_{\text{set}}, \qquad
+\Phi_{\text{loc}} = 10.0 \bigl(1 + 0.40\,\bar{A}_{\text{stretch}}(e)\bigr)\bigl(1 + 0.10\,\mathbb{I}_{\text{iso}}\bigr)\, E_{\text{loc}} \, \rho_{\text{rest}} \, \psi_{\text{set}}
 $$
 
 For each logged set with raw load $L_{\text{raw}}$, actual load is $L = L_{\text{raw}} \cdot \mu_{\text{load}} + q_{\text{load}}$ (`load_multiplier` and `load_offset`), yielding set tonnage $L \cdot R_{\text{tot}}$ and effective tonnage $L \cdot R_{\text{eff}}$ scaled by the queried muscle's `magnitude` coefficient $M_m$.
@@ -112,7 +118,7 @@ $$
 V_m(x_i) = \sum_{d=1}^{D} \sum_{k=1}^{N_d} B_{e,m}(x_i) \Bigl( N_{b,d,k} + \alpha_{\text{part}} N_{p,d,k} \, \mathbb{I}[x_i \le 0.3333] \Bigr)
 $$
 
-*(Note: for Simulated Annealing speed, `evaluate_workout` uses lightweight surrogates for load—Epley-like $\hat{L}$—and linear fatigue, while retaining dynamic RIR-slowdown TUT at default `1-0-2-0` tempo so $E_{\mathrm{tut}}$ remains distinct from $E_{\mathrm{vol}}$.)*
+*(Note: for Simulated Annealing speed, `evaluate_workout` uses lightweight surrogates for load—Epley-like $\hat{L}$—and an $\mathcal{O}(1)$ closed-form v2 systemic CNS fatigue surrogate $\hat{\Phi}_{\mathrm{sys}}$ incorporating $(F_{\mathrm{ex}}/5)^{2.2}$, geometric RIR decay, deterministic rest density, and set accumulation, while retaining dynamic RIR-slowdown TUT at default `1-0-2-0` tempo so $E_{\mathrm{tut}}$ remains distinct from $E_{\mathrm{vol}}$.)*
 
 The solver evaluates seven dimensionless error terms $\mathcal{I} = \{\text{curve}, \text{vol}, \text{ton}, \text{tut}, \text{distr}, \text{variety}, \text{balance}\}$, weighting $E_{\text{curve}}$ by simplex target shares $\omega_m = p_m^{\text{target}}$ over $\mathcal{M}_{\text{eval}} = \{m : p_m^{\text{target}} > 0\}$ when targets are configured, or by active-ROM volume shares $\omega_m = W_m / \sum_{m' \in \mathcal{M}_{\text{eval}}} W_{m'}$ over $\mathcal{M}_{\text{eval}} = \{m : \max_r V_m(x_r) > 0\}$ otherwise:
 
