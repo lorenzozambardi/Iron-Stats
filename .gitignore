@@ -154,6 +154,9 @@ Thumbs.db
 # IDE configurations
 .idea/
 *.apk
+*.jks
+*.keystore
+keystore.properties
 .codegraph/
 
 # LaTeX build artifacts

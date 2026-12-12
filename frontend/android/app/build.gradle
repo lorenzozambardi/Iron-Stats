@@ -1,5 +1,55 @@
 apply plugin: 'com.android.application'
 
+import groovy.json.JsonSlurper
+
+def packageJsonFile = rootProject.file('../package.json')
+def packageJsonVersion = '1.0.0'
+if (packageJsonFile.exists()) {
+    def parsedPkg = new JsonSlurper().parse(packageJsonFile)
+    if (parsedPkg?.version) {
+        packageJsonVersion = parsedPkg.version.toString()
+    }
+}
+
+def rawVersionName = (project.findProperty('appVersionName') ?: System.getenv('APP_VERSION_NAME') ?: packageJsonVersion).toString().trim()
+def resolvedVersionName = rawVersionName.startsWith('v') ? rawVersionName.substring(1) : rawVersionName
+if (resolvedVersionName.isEmpty()) {
+    resolvedVersionName = '1.0.0'
+}
+
+def computeVersionCode = { String semver ->
+    def m = (semver =~ /^(\d+)\.(\d+)\.(\d+)/)
+    if (m.find()) {
+        int major = m.group(1) as int
+        int minor = m.group(2) as int
+        int patch = m.group(3) as int
+        if (major >= 2147 || minor >= 1000 || patch >= 1000) {
+            throw new GradleException("SemVer '${semver}' exceeds Android versionCode encoding limits (major < 2147, minor < 1000, patch < 1000).")
+        }
+        return major * 1000000 + minor * 1000 + patch
+    }
+    return 1000000
+}
+
+def rawVersionCode = project.findProperty('appVersionCode') ?: System.getenv('APP_VERSION_CODE')
+int resolvedVersionCode = (rawVersionCode != null && !rawVersionCode.toString().trim().isEmpty())
+    ? Integer.parseInt(rawVersionCode.toString().trim())
+    : computeVersionCode(resolvedVersionName)
+
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def releaseStoreFilePath = System.getenv('ANDROID_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile')
+def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+def hasReleaseSigning = [releaseStoreFilePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every {
+    it != null && !it.toString().trim().isEmpty()
+}
+
 android {
     namespace = "com.algorithmic.bodybuilding"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +57,8 @@ android {
         applicationId "com.algorithmic.bodybuilding"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +66,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                def candidate = new File(releaseStoreFilePath.toString().trim())
+                storeFile candidate.isAbsolute() ? candidate : rootProject.file(releaseStoreFilePath.toString().trim())
+                storePassword releaseStorePassword.toString()
+                keyAlias releaseKeyAlias.toString().trim()
+                keyPassword releaseKeyPassword.toString()
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
