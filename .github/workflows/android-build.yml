@@ -2,31 +2,111 @@ name: Build and Release Android APK
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version in X.Y.Z format (e.g. 1.0.1)'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve and validate release version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            RAW_VERSION="$REF_NAME"
+          else
+            RAW_VERSION="$INPUT_VERSION"
+          fi
+
+          CLEAN_VERSION="${RAW_VERSION#v}"
+          CLEAN_VERSION="${CLEAN_VERSION#V}"
+
+          if [[ ! "$CLEAN_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Invalid version '$RAW_VERSION'. Expected semantic version X.Y.Z (e.g. 1.0.1)."
+            exit 1
+          fi
+
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          PATCH="${BASH_REMATCH[3]}"
+
+          if (( 10#$MAJOR >= 2147 || 10#$MINOR >= 1000 || 10#$PATCH >= 1000 )); then
+            echo "::error::Version '$CLEAN_VERSION' exceeds Android versionCode bounds (major < 2147, minor < 1000, patch < 1000)."
+            exit 1
+          fi
+
+          TAG="v${CLEAN_VERSION}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              echo "::error::Tag '${TAG}' already exists. Bump the version number."
+              exit 1
+            fi
+          fi
+
+          VERSION_CODE=$(( 10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH ))
+          APK_NAME="Iron-Stats-${TAG}.apk"
+
+          {
+            echo "version=${CLEAN_VERSION}"
+            echo "tag=${TAG}"
+            echo "version_code=${VERSION_CODE}"
+            echo "apk_name=${APK_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release: ${TAG} (versionName=${CLEAN_VERSION}, versionCode=${VERSION_CODE})"
+
+      - name: Validate Android signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "$ANDROID_KEY_ALIAS" ] && missing+=("ANDROID_KEY_ALIAS")
+          [ -z "$ANDROID_KEY_PASSWORD" ] && missing+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required signing secrets: ${missing[*]}. See docs/ANDROID_RELEASES.md for one-time keystore setup."
+            exit 1
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Install dependencies
         working-directory: ./frontend
@@ -38,32 +118,120 @@ jobs:
 
       - name: Test frontend
         working-directory: ./frontend
-        run: npm test -- --run
+        run: npm test
 
       - name: Build frontend
         working-directory: ./frontend
+        env:
+          APP_VERSION_NAME: ${{ steps.version.outputs.version }}
         run: npm run build
 
       - name: Sync Capacitor
         working-directory: ./frontend
         run: npx cap sync android
 
-      - name: Build Android APK
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "${RUNNER_TEMP}/release-keystore.jks"
+          if [ ! -s "${RUNNER_TEMP}/release-keystore.jks" ]; then
+            echo "::error::Decoded release keystore is empty."
+            exit 1
+          fi
+
+      - name: Build signed Release APK
         working-directory: ./frontend/android
-        run: ./gradlew assembleDebug
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.version }}
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Rename APK
-        run: mv frontend/android/app/build/outputs/apk/debug/app-debug.apk Iron-Stats.apk
+      - name: Verify APK signature and build update manifest
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          APK_SRC="frontend/android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "::error::Expected signed release APK at ${APK_SRC} was not produced."
+            exit 1
+          fi
 
-      - name: Get Short SHA
-        id: vars
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+          cp "$APK_SRC" "$APK_NAME"
 
-      - name: Publish Release
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="$(find "${SDK_DIR}/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under Android SDK (${SDK_DIR})"
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK_NAME"
+
+          SHA256="$(sha256sum "$APK_NAME" | awk '{print $1}')"
+          SIZE_BYTES="$(stat -c%s "$APK_NAME")"
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          printf '%s  %s\n' "$SHA256" "$APK_NAME" > "${APK_NAME}.sha256"
+
+          PREV_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -Fxv "$TAG" | head -n 1 || true)"
+          if [ -n "$PREV_TAG" ]; then
+            NOTES="$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s" -n 20 || true)"
+          else
+            NOTES="$(git log -n 10 --no-merges --pretty=format:"- %s" || true)"
+          fi
+
+          export SHA256 SIZE_BYTES PUBLISHED_AT NOTES
+          python3 - <<'PY'
+          import json
+          import os
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          apk_name = os.environ["APK_NAME"]
+
+          manifest = {
+              "versionName": os.environ["VERSION"],
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "tagName": tag,
+              "releaseName": f"Iron Stats {tag}",
+              "notes": os.environ.get("NOTES", "").strip(),
+              "publishedAt": os.environ["PUBLISHED_AT"],
+              "releaseUrl": f"https://github.com/{repo}/releases/tag/{tag}",
+              "apkFileName": apk_name,
+              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+              "sha256": os.environ["SHA256"],
+              "sizeBytes": int(os.environ["SIZE_BYTES"]),
+          }
+
+          with open("update.json", "w", encoding="utf-8") as fh:
+              json.dump(manifest, fh, indent=2)
+              fh.write("\n")
+          PY
+
+          cat update.json
+
+      - name: Clean up release keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release-keystore.jks"
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ steps.vars.outputs.sha_short }}
-          name: "Update: ${{ steps.vars.outputs.sha_short }}"
-          body: "Automatic APK build for commit ${{ steps.vars.outputs.sha_short }}."
-          files: Iron-Stats.apk
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: "Iron Stats ${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
           make_latest: "true"
+          files: |
+            ${{ steps.version.outputs.apk_name }}
+            ${{ steps.version.outputs.apk_name }}.sha256
+            update.json
