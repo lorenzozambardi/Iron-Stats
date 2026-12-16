@@ -371,6 +371,7 @@ const HARD_MAP = {
   "cable cupping": "Cable Cupping", "cupping al cavo": "Cable Cupping", "cupping cavo": "Cable Cupping", "cupping": "Cable Cupping",
   "cable pronation": "Cable Pronation", "pronation al cavo": "Cable Pronation", "pronation cavo": "Cable Pronation", "pronazione al cavo": "Cable Pronation", "pronazione cavo": "Cable Pronation", "pronation": "Cable Pronation",
   "rising": "Rising", "rising curl": "Rising", "cable rising": "Rising", "rising al cavo": "Rising", "rising cavo": "Rising",
+  "cable back pressure": "Cable Back Pressure", "back pressure": "Cable Back Pressure", "pulley back pressure": "Cable Back Pressure", "back pressure al cavo": "Cable Back Pressure", "back pressure cavo": "Cable Back Pressure", "back pressure al pulley": "Cable Back Pressure", "back pressure pulley": "Cable Back Pressure",
 
   // --- CORE ---
   "dragon flag": "Dragon Flag Raises", "dragon flag raises": "Dragon Flag Raises",

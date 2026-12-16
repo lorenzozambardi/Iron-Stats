@@ -3727,5 +3727,92 @@
     "load_multiplier": 1,
     "load_offset": 0,
     "is_isolation": true
+  },
+  {
+    "name": "Cable Back Pressure",
+    "muscles_distr": {
+      "Brachioradialis": {
+        "x0": 0,
+        "y0": 0.24,
+        "x1": 0.34,
+        "y1": 0.68,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.82,
+        "magnitude": 0.3
+      },
+      "Brachialis": {
+        "x0": 0,
+        "y0": 0.22,
+        "x1": 0.34,
+        "y1": 0.66,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.8,
+        "magnitude": 0.24
+      },
+      "Biceps Brachii": {
+        "x0": 0,
+        "y0": 0.2,
+        "x1": 0.35,
+        "y1": 0.66,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.76,
+        "magnitude": 0.16
+      },
+      "Latissimus Dorsi": {
+        "x0": 0,
+        "y0": 0.36,
+        "x1": 0.34,
+        "y1": 0.82,
+        "x2": 0.68,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.68,
+        "magnitude": 0.14
+      },
+      "Posterior Deltoid": {
+        "x0": 0,
+        "y0": 0.24,
+        "x1": 0.36,
+        "y1": 0.7,
+        "x2": 0.72,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.84,
+        "magnitude": 0.06
+      },
+      "Wrist Extensors": {
+        "x0": 0,
+        "y0": 0.26,
+        "x1": 0.34,
+        "y1": 0.68,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.82,
+        "magnitude": 0.06
+      },
+      "Wrist Flexors": {
+        "x0": 0,
+        "y0": 0.24,
+        "x1": 0.34,
+        "y1": 0.66,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.78,
+        "magnitude": 0.04
+      }
+    },
+    "fatigue": 3.5,
+    "load_coeff": 0.84,
+    "load_multiplier": 1,
+    "load_offset": 0,
+    "is_isolation": false
   }
 ]

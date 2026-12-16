@@ -280,6 +280,13 @@ HARD_MAP = {
     "cable rising": "Rising",
     "rising al cavo": "Rising",
     "rising cavo": "Rising",
+    "cable back pressure": "Cable Back Pressure",
+    "back pressure": "Cable Back Pressure",
+    "pulley back pressure": "Cable Back Pressure",
+    "back pressure al cavo": "Cable Back Pressure",
+    "back pressure cavo": "Cable Back Pressure",
+    "back pressure al pulley": "Cable Back Pressure",
+    "back pressure pulley": "Cable Back Pressure",
     # --- CORE ---
     "dragon flag": "Dragon Flag Raises",
     "dragon flag raises": "Dragon Flag Raises",
