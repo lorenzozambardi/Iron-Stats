@@ -8,6 +8,15 @@ import { autocompletion } from '@codemirror/autocomplete';
 import { customFoldService } from './customFoldService';
 import { resolveImmediateSnippet } from './editorSnippets';
 import { isDateLine, isDatesHeader } from '../parser';
+import {
+  SM_BENCH_ANGLE_MODEL,
+  SM_BENCH_MAX_ANGLE,
+  SM_BENCH_MIN_ANGLE,
+  evaluateSmBenchFunctional,
+  findBaseSmBenchExercise,
+  formatSmBenchName,
+  parseSmBenchAngle,
+} from '../benchAngleModel';
 import { fuzzyScore } from './helpers';
 
 const editorTheme = EditorView.theme({
@@ -226,6 +235,9 @@ function FoldableEditor({
           const textBefore = line.text.slice(0, context.pos - line.from);
           const trimmedBefore = textBefore.trim();
 
+          const isNumericNonAnglePrefix = /^-?\d/.test(trimmedBefore)
+            && !/^-?\d{1,2}\s*°?\s*[a-z]/i.test(trimmedBefore);
+
           if (
             textBefore.includes('|') ||
             trimmedBefore.startsWith('#') ||
@@ -235,7 +247,7 @@ function FoldableEditor({
             isDateLine(trimmedBefore) ||
             trimmedBefore === 'date' ||
             trimmedBefore === 'eq' ||
-            /^\d/.test(trimmedBefore)
+            isNumericNonAnglePrefix
           ) {
             return null;
           }
@@ -246,32 +258,54 @@ function FoldableEditor({
             return null;
           }
 
+          const options = [];
+          const baseSm = findBaseSmBenchExercise(currentExercisesDb);
+          const dynamicSmAngle = baseSm ? parseSmBenchAngle(trimmedBefore, baseSm.default_angle ?? 0) : null;
+          const hasExplicitAngleToken = /^-?\d{1,2}\s*°?|\s-?\d{1,2}\s*°?|sm-?\d{1,2}|\b(?:flat|piana|decline|declinata|press)\b/i.test(trimmedBefore);
+
+          if (dynamicSmAngle !== null && hasExplicitAngleToken) {
+            const canonicalName = formatSmBenchName(dynamicSmAngle);
+            const evaluated = evaluateSmBenchFunctional(dynamicSmAngle);
+            const topSub = Object.keys(evaluated.muscles_distr)[0] || '';
+            options.push({
+              label: canonicalName,
+              type: 'keyword',
+              detail: `${dynamicSmAngle}° · ${topSub}`,
+              apply: `${canonicalName} | 2'`
+            });
+          }
+
           const scored = currentExercisesDb
             .map(ex => ({ ex, score: fuzzyScore(query, ex.name) }))
             .filter(({ score }) => score >= 0)
             .sort((a, b) => b.score - a.score)
             .slice(0, 7);
 
-          if (scored.length === 0) return null;
+          for (const { ex } of scored) {
+            if (options.some(opt => opt.label.toLowerCase() === ex.name.toLowerCase())) continue;
+            const primaryMuscle = Object.entries(ex.muscles_distr || {})
+              .sort(([, a], [, b]) => {
+                const magA = typeof a === 'number' ? a : (a?.magnitude || 0);
+                const magB = typeof b === 'number' ? b : (b?.magnitude || 0);
+                return magB - magA;
+              })[0]?.[0] || '';
+            options.push({
+              label: ex.name,
+              type: 'keyword',
+              detail: ex.angle_model === SM_BENCH_ANGLE_MODEL
+                ? `${SM_BENCH_MIN_ANGLE}°..${SM_BENCH_MAX_ANGLE}° · Bench Angle`
+                : primaryMuscle,
+              apply: `${ex.name} | 2'`
+            });
+          }
+
+          if (options.length === 0) return null;
 
           const startOffset = line.from + line.text.indexOf(trimmedBefore);
 
           return {
             from: startOffset,
-            options: scored.map(({ ex }) => {
-              const primaryMuscle = Object.entries(ex.muscles_distr || {})
-                .sort(([, a], [, b]) => {
-                  const magA = typeof a === 'number' ? a : (a?.magnitude || 0);
-                  const magB = typeof b === 'number' ? b : (b?.magnitude || 0);
-                  return magB - magA;
-                })[0]?.[0] || '';
-              return {
-                label: ex.name,
-                type: 'keyword',
-                detail: primaryMuscle,
-                apply: `${ex.name} | 2'`
-              };
-            })
+            options
           };
         }
       ]

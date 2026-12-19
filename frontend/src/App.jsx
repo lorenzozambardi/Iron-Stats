@@ -22,6 +22,15 @@ import {
   parseLogbook,
   getExercisesWithOverrides
 } from './parser';
+import {
+  SM_BENCH_ANGLE_MODEL,
+  SM_BENCH_DEFAULT_ANGLE,
+  SM_BENCH_MAX_ANGLE,
+  SM_BENCH_MIN_ANGLE,
+  migrateLegacySmBenchExercises,
+  musclesDistrToFormMuscles,
+  normalizeBenchAngle,
+} from './benchAngleModel';
 import { getStorageConfig, setStorageConfig, pickDirectory } from './offlineApi.js';
 import { App as CapacitorApp } from '@capacitor/app';
 
@@ -817,6 +826,8 @@ export default function App() {
     load_multiplier: 1.0,
     load_offset: 0.0,
     is_isolation: false,
+    angle_model: null,
+    bench_angle: SM_BENCH_DEFAULT_ANGLE,
     muscles: []
   });
   const [exerciseError, setExerciseError] = useState('');
@@ -897,7 +908,7 @@ export default function App() {
       })
       .then(exs => {
         if (reqId !== loadRequestIdRef.current) return null;
-        setExercisesDb(exs);
+        setExercisesDb(migrateLegacySmBenchExercises(exs));
         return fetch('/api/profiles').then(r => (r.ok ? r.json() : [])).catch(() => []);
       })
       .then(async (profs) => {
@@ -1347,6 +1358,8 @@ export default function App() {
       load_multiplier: 1.0,
       load_offset: 0.0,
       is_isolation: false,
+      angle_model: null,
+      bench_angle: SM_BENCH_DEFAULT_ANGLE,
       muscles: []
     });
     setExerciseError('');
@@ -1358,19 +1371,6 @@ export default function App() {
     setEditingOriginalName(ex.name);
     setEditingCurveIndex(null);
     setMuscleSearch('');
-    const entries = Object.entries(ex.muscles_distr || {});
-    const rawPcts = entries.map(([, p]) => (typeof p === 'number' ? p : (p.magnitude || 0)) * 100);
-    const floored = rawPcts.map(v => Math.floor(v));
-    const sumRaw = rawPcts.reduce((a, b) => a + b, 0);
-    if (Math.abs(sumRaw - 100) < 0.5 && entries.length > 0) {
-      let rem = 100 - floored.reduce((a, b) => a + b, 0);
-      const order = rawPcts
-        .map((v, idx) => ({ idx, frac: v - floored[idx] }))
-        .sort((a, b) => b.frac - a.frac);
-      for (let i = 0; i < rem && i < order.length; i++) {
-        floored[order[i].idx] += 1;
-      }
-    }
     setExerciseForm({
       name: ex.name,
       fatigue: ex.fatigue,
@@ -1378,18 +1378,9 @@ export default function App() {
       load_multiplier: ex.load_multiplier !== undefined ? ex.load_multiplier : 1.0,
       load_offset: ex.load_offset !== undefined ? ex.load_offset : 0.0,
       is_isolation: !!ex.is_isolation,
-      muscles: entries.map(([m, p], idx) => ({
-        name: m,
-        percentage: Math.abs(sumRaw - 100) < 0.5 ? floored[idx] : Math.round(rawPcts[idx]),
-        x0: typeof p === 'number' ? 0.0 : (p.x0 ?? 0.0),
-        y0: typeof p === 'number' ? 1.0 : (p.y0 ?? 1.0),
-        x1: typeof p === 'number' ? 0.33 : (p.x1 ?? 0.33),
-        y1: typeof p === 'number' ? 1.0 : (p.y1 ?? 1.0),
-        x2: typeof p === 'number' ? 0.66 : (p.x2 ?? 0.66),
-        y2: typeof p === 'number' ? 1.0 : (p.y2 ?? 1.0),
-        x3: typeof p === 'number' ? 1.0 : (p.x3 ?? 1.0),
-        y3: typeof p === 'number' ? 1.0 : (p.y3 ?? 1.0)
-      }))
+      angle_model: ex.angle_model || null,
+      bench_angle: normalizeBenchAngle(ex.angle ?? ex.default_angle ?? SM_BENCH_DEFAULT_ANGLE),
+      muscles: musclesDistrToFormMuscles(ex.muscles_distr)
     });
     setExerciseError('');
     setShowExerciseModal(true);
@@ -1464,8 +1455,19 @@ export default function App() {
       }
     }
 
+    const isParametricSmBench = exerciseForm.angle_model === SM_BENCH_ANGLE_MODEL
+      && name.toLowerCase() === 'sm bench';
+
     return {
       name,
+      ...(isParametricSmBench
+        ? {
+            angle_model: SM_BENCH_ANGLE_MODEL,
+            default_angle: normalizeBenchAngle(exerciseForm.bench_angle),
+            min_angle: SM_BENCH_MIN_ANGLE,
+            max_angle: SM_BENCH_MAX_ANGLE,
+          }
+        : {}),
       fatigue,
       load_coeff,
       load_multiplier,

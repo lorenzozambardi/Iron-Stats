@@ -1,6 +1,15 @@
 import { memo, useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Calendar, Plus, Trash2 } from 'lucide-react';
+import { Calendar, Minus, Plus, Trash2 } from 'lucide-react';
 import { MUSCLES, isDateLine, isDatesHeader } from '../parser';
+import {
+  SM_BENCH_MAX_ANGLE,
+  SM_BENCH_MIN_ANGLE,
+  evaluateSmBenchFunctional,
+  formatSmBenchName,
+  getBenchAngleZoneLabel,
+  normalizeBenchAngle,
+  parseSmBenchAngle,
+} from '../benchAngleModel';
 import { formatLogbookSpaces } from '../formatLogbook';
 import { isSetLine } from './customFoldService';
 import { formatTodayDDMMYYYY } from './editorSnippets';
@@ -264,6 +273,20 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
   deleteSetFromWeek,
   updateSetLoadRepsRpe,
 }) {
+  const [angleDraftState, setAngleDraftState] = useState(null);
+  const smAngle = useMemo(() => parseSmBenchAngle(ex.name), [ex.name]);
+  const angleDraft = (angleDraftState && angleDraftState.forAngle === smAngle)
+    ? angleDraftState.text
+    : null;
+  const setAngleDraft = (text) => {
+    setAngleDraftState(text === null ? null : { forAngle: smAngle, text });
+  };
+
+  const applySmAngle = (rawAngle) => {
+    const nextAngle = normalizeBenchAngle(rawAngle, smAngle ?? 0);
+    updateExercise(sIdx, eIdx, { name: formatSmBenchName(nextAngle) });
+  };
+
   const metaFields = [
     { key: 'rest', label: 'REST', value: ex.rest, placeholder: "2'" },
     { key: 'tempo', label: 'TEMPO', value: ex.tempo || '', placeholder: '1-0-2-0' },
@@ -333,6 +356,124 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
           </button>
         </div>
       </div>
+
+      {/* Bench Angle Control for SM Bench exercises */}
+      {smAngle !== null && (
+        <div
+          style={{
+            background: 'var(--bg-primary)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '8px',
+            padding: '7px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+              <span style={metaLabelStyle}>ANGLE</span>
+              <span
+                style={{
+                  fontSize: '0.64rem',
+                  fontWeight: 600,
+                  color: 'var(--accent-primary)',
+                  background: 'var(--accent-primary-subtle)',
+                  border: '1px solid var(--accent-primary-glow)',
+                  padding: '1px 7px',
+                  borderRadius: '999px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {getBenchAngleZoneLabel(smAngle)}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                aria-label="Decrease bench angle"
+                disabled={smAngle <= SM_BENCH_MIN_ANGLE}
+                onClick={() => {
+                  setAngleDraft(null);
+                  applySmAngle(smAngle - 1);
+                }}
+                style={{
+                  ...iconButtonStyle(24),
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  opacity: smAngle <= SM_BENCH_MIN_ANGLE ? 0.35 : 1,
+                }}
+              >
+                <Minus size={12} />
+              </button>
+              <div style={{ ...setWellStyle, height: '24px', width: '58px', padding: '0 6px' }}>
+                <input
+                  type="number"
+                  aria-label="Bench incline angle"
+                  min={SM_BENCH_MIN_ANGLE}
+                  max={SM_BENCH_MAX_ANGLE}
+                  step="1"
+                  value={angleDraft !== null ? angleDraft : smAngle}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (/^-?\d+$/.test(raw.trim())) {
+                      const parsed = parseInt(raw.trim(), 10);
+                      if (parsed >= SM_BENCH_MIN_ANGLE && parsed <= SM_BENCH_MAX_ANGLE) {
+                        setAngleDraft(null);
+                        applySmAngle(parsed);
+                        return;
+                      }
+                    }
+                    setAngleDraft(raw);
+                  }}
+                  onBlur={() => {
+                    if (angleDraft !== null && angleDraft.trim() !== '' && angleDraft.trim() !== '-') {
+                      applySmAngle(parseInt(angleDraft.trim(), 10));
+                    }
+                    setAngleDraft(null);
+                  }}
+                  style={{ ...setInputStyle, fontSize: '0.75rem', textAlign: 'center' }}
+                />
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', flexShrink: 0 }}>°</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Increase bench angle"
+                disabled={smAngle >= SM_BENCH_MAX_ANGLE}
+                onClick={() => {
+                  setAngleDraft(null);
+                  applySmAngle(smAngle + 1);
+                }}
+                style={{
+                  ...iconButtonStyle(24),
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  opacity: smAngle >= SM_BENCH_MAX_ANGLE ? 0.35 : 1,
+                }}
+              >
+                <Plus size={12} />
+              </button>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            aria-label="Bench incline angle slider"
+            min={SM_BENCH_MIN_ANGLE}
+            max={SM_BENCH_MAX_ANGLE}
+            step="1"
+            value={smAngle}
+            onChange={(e) => {
+              setAngleDraft(null);
+              applySmAngle(parseInt(e.target.value, 10));
+            }}
+            style={{ width: '100%', accentColor: 'var(--accent-primary)', cursor: 'pointer', margin: 0 }}
+          />
+        </div>
+      )}
 
       {/* Compact Single-Row Metadata Strip (Rest, Tempo, Notes) */}
       <div style={{ display: 'grid', gridTemplateColumns: '82px 104px minmax(0, 1fr)', gap: '6px' }}>
@@ -696,7 +837,15 @@ const EasySessionGroup = memo(function EasySessionGroup({
 
       {/* Exercise Cards */}
       {sess.exercises.map((ex, eIdx) => {
-        const muscle = ex.name ? (muscleMap.get(ex.name.toLowerCase()) || null) : null;
+        let muscle = ex.name ? (muscleMap.get(ex.name.toLowerCase()) || null) : null;
+        if (!muscle && ex.name) {
+          const parsedAngle = parseSmBenchAngle(ex.name);
+          if (parsedAngle !== null) {
+            const evaluated = evaluateSmBenchFunctional(parsedAngle);
+            const topSub = Object.keys(evaluated.muscles_distr)[0];
+            if (topSub) muscle = MUSCLES[topSub] || topSub;
+          }
+        }
         return (
           <EasyExerciseCard
             key={eIdx}

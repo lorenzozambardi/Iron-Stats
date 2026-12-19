@@ -900,479 +900,92 @@
     "is_isolation": false
   },
   {
-    "name": "Flat SM Bench",
+    "name": "SM Bench",
+    "angle_model": "sm_bench",
+    "default_angle": 0,
+    "min_angle": -30,
+    "max_angle": 90,
     "muscles_distr": {
       "Sternal Head": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.9,
         "x1": 0.31,
-        "y1": 1,
+        "y1": 1.0,
         "x2": 0.65,
         "y2": 0.52,
-        "x3": 1,
+        "x3": 1.0,
         "y3": 0.16,
-        "magnitude": 0.44
+        "magnitude": 0.4441
       },
       "Costal Head": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.94,
         "x1": 0.27,
         "y1": 0.98,
         "x2": 0.59,
         "y2": 0.44,
         "x3": 0.89,
-        "y3": 0,
-        "magnitude": 0.13
-      },
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.86,
-        "x1": 0.32,
-        "y1": 0.96,
-        "x2": 0.66,
-        "y2": 0.52,
-        "x3": 1,
-        "y3": 0.15,
-        "magnitude": 0.09
+        "y3": 0.0,
+        "magnitude": 0.1318
       },
       "Anterior Deltoid": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.82,
         "x1": 0.34,
         "y1": 0.96,
         "x2": 0.67,
         "y2": 0.58,
-        "x3": 1,
+        "x3": 1.0,
         "y3": 0.2,
-        "magnitude": 0.12
+        "magnitude": 0.1217
       },
       "Lateral Head": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.42,
         "x1": 0.37,
         "y1": 0.78,
         "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
+        "y2": 1.0,
+        "x3": 1.0,
         "y3": 0.78,
-        "magnitude": 0.09
+        "magnitude": 0.0913
       },
       "Medial Head": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.45,
         "x1": 0.37,
         "y1": 0.78,
         "x2": 0.72,
         "y2": 0.98,
-        "x3": 1,
+        "x3": 1.0,
         "y3": 0.82,
-        "magnitude": 0.09
+        "magnitude": 0.0872
+      },
+      "Clavicular Head": {
+        "x0": 0.0,
+        "y0": 0.868,
+        "x1": 0.32,
+        "y1": 0.967,
+        "x2": 0.66,
+        "y2": 0.528,
+        "x3": 1.0,
+        "y3": 0.155,
+        "magnitude": 0.0833
       },
       "Long Head": {
-        "x0": 0,
+        "x0": 0.0,
         "y0": 0.42,
         "x1": 0.36,
         "y1": 0.76,
         "x2": 0.7,
         "y2": 0.92,
-        "x3": 1,
+        "x3": 1.0,
         "y3": 0.62,
-        "magnitude": 0.04
+        "magnitude": 0.0406
       }
     },
     "fatigue": 6.6,
     "load_coeff": 0.5,
-    "load_multiplier": 2,
-    "load_offset": 20,
-    "is_isolation": false
-  },
-  {
-    "name": "20 SM Bench",
-    "muscles_distr": {
-      "Sternal Head": {
-        "x0": 0,
-        "y0": 0.88,
-        "x1": 0.3,
-        "y1": 0.98,
-        "x2": 0.64,
-        "y2": 0.5,
-        "x3": 1,
-        "y3": 0.14,
-        "magnitude": 0.38
-      },
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.88,
-        "x1": 0.3,
-        "y1": 1,
-        "x2": 0.64,
-        "y2": 0.52,
-        "x3": 1,
-        "y3": 0.15,
-        "magnitude": 0.22
-      },
-      "Costal Head": {
-        "x0": 0,
-        "y0": 0.92,
-        "x1": 0.26,
-        "y1": 0.95,
-        "x2": 0.58,
-        "y2": 0.4,
-        "x3": 0.88,
-        "y3": 0,
-        "magnitude": 0.05
-      },
-      "Anterior Deltoid": {
-        "x0": 0,
-        "y0": 0.84,
-        "x1": 0.34,
-        "y1": 0.98,
-        "x2": 0.67,
-        "y2": 0.6,
-        "x3": 1,
-        "y3": 0.22,
-        "magnitude": 0.14
-      },
-      "Lateral Head": {
-        "x0": 0,
-        "y0": 0.4,
-        "x1": 0.37,
-        "y1": 0.78,
-        "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
-        "y3": 0.78,
-        "magnitude": 0.09
-      },
-      "Medial Head": {
-        "x0": 0,
-        "y0": 0.44,
-        "x1": 0.37,
-        "y1": 0.76,
-        "x2": 0.72,
-        "y2": 0.98,
-        "x3": 1,
-        "y3": 0.82,
-        "magnitude": 0.08
-      },
-      "Long Head": {
-        "x0": 0,
-        "y0": 0.4,
-        "x1": 0.36,
-        "y1": 0.74,
-        "x2": 0.69,
-        "y2": 0.9,
-        "x3": 1,
-        "y3": 0.58,
-        "magnitude": 0.04
-      }
-    },
-    "fatigue": 6.5,
-    "load_coeff": 0.52,
-    "load_multiplier": 2,
-    "load_offset": 20,
-    "is_isolation": false
-  },
-  {
-    "name": "32 SM Bench",
-    "muscles_distr": {
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.92,
-        "x1": 0.32,
-        "y1": 1,
-        "x2": 0.66,
-        "y2": 0.58,
-        "x3": 1,
-        "y3": 0.18,
-        "magnitude": 0.36
-      },
-      "Sternal Head": {
-        "x0": 0,
-        "y0": 0.88,
-        "x1": 0.29,
-        "y1": 0.96,
-        "x2": 0.62,
-        "y2": 0.46,
-        "x3": 1,
-        "y3": 0.13,
-        "magnitude": 0.25
-      },
-      "Anterior Deltoid": {
-        "x0": 0,
-        "y0": 0.86,
-        "x1": 0.34,
-        "y1": 1,
-        "x2": 0.67,
-        "y2": 0.62,
-        "x3": 1,
-        "y3": 0.24,
-        "magnitude": 0.18
-      },
-      "Lateral Head": {
-        "x0": 0,
-        "y0": 0.38,
-        "x1": 0.37,
-        "y1": 0.78,
-        "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
-        "y3": 0.76,
-        "magnitude": 0.09
-      },
-      "Medial Head": {
-        "x0": 0,
-        "y0": 0.42,
-        "x1": 0.37,
-        "y1": 0.76,
-        "x2": 0.72,
-        "y2": 0.98,
-        "x3": 1,
-        "y3": 0.8,
-        "magnitude": 0.08
-      },
-      "Long Head": {
-        "x0": 0,
-        "y0": 0.38,
-        "x1": 0.36,
-        "y1": 0.74,
-        "x2": 0.69,
-        "y2": 0.88,
-        "x3": 1,
-        "y3": 0.55,
-        "magnitude": 0.04
-      }
-    },
-    "fatigue": 6.3,
-    "load_coeff": 0.56,
-    "load_multiplier": 2,
-    "load_offset": 20,
-    "is_isolation": false
-  },
-  {
-    "name": "38 SM Bench",
-    "muscles_distr": {
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.9,
-        "x1": 0.32,
-        "y1": 1,
-        "x2": 0.66,
-        "y2": 0.56,
-        "x3": 1,
-        "y3": 0.17,
-        "magnitude": 0.36
-      },
-      "Sternal Head": {
-        "x0": 0,
-        "y0": 0.86,
-        "x1": 0.29,
-        "y1": 0.95,
-        "x2": 0.61,
-        "y2": 0.45,
-        "x3": 0.95,
-        "y3": 0.07,
-        "magnitude": 0.2
-      },
-      "Anterior Deltoid": {
-        "x0": 0,
-        "y0": 0.87,
-        "x1": 0.34,
-        "y1": 1,
-        "x2": 0.67,
-        "y2": 0.63,
-        "x3": 1,
-        "y3": 0.24,
-        "magnitude": 0.23
-      },
-      "Lateral Head": {
-        "x0": 0,
-        "y0": 0.37,
-        "x1": 0.37,
-        "y1": 0.77,
-        "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
-        "y3": 0.76,
-        "magnitude": 0.09
-      },
-      "Medial Head": {
-        "x0": 0,
-        "y0": 0.41,
-        "x1": 0.37,
-        "y1": 0.76,
-        "x2": 0.72,
-        "y2": 0.98,
-        "x3": 1,
-        "y3": 0.81,
-        "magnitude": 0.08
-      },
-      "Long Head": {
-        "x0": 0,
-        "y0": 0.37,
-        "x1": 0.36,
-        "y1": 0.73,
-        "x2": 0.69,
-        "y2": 0.88,
-        "x3": 1,
-        "y3": 0.54,
-        "magnitude": 0.04
-      }
-    },
-    "fatigue": 6.2,
-    "load_coeff": 0.58,
-    "load_multiplier": 2,
-    "load_offset": 20,
-    "is_isolation": false
-  },
-  {
-    "name": "42 SM Bench",
-    "muscles_distr": {
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.89,
-        "x1": 0.31,
-        "y1": 1,
-        "x2": 0.65,
-        "y2": 0.55,
-        "x3": 1,
-        "y3": 0.16,
-        "magnitude": 0.35
-      },
-      "Sternal Head": {
-        "x0": 0,
-        "y0": 0.85,
-        "x1": 0.28,
-        "y1": 0.94,
-        "x2": 0.6,
-        "y2": 0.44,
-        "x3": 0.92,
-        "y3": 0.03,
-        "magnitude": 0.17
-      },
-      "Anterior Deltoid": {
-        "x0": 0,
-        "y0": 0.88,
-        "x1": 0.34,
-        "y1": 1,
-        "x2": 0.67,
-        "y2": 0.64,
-        "x3": 1,
-        "y3": 0.25,
-        "magnitude": 0.26
-      },
-      "Lateral Head": {
-        "x0": 0,
-        "y0": 0.36,
-        "x1": 0.37,
-        "y1": 0.76,
-        "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
-        "y3": 0.77,
-        "magnitude": 0.09
-      },
-      "Medial Head": {
-        "x0": 0,
-        "y0": 0.4,
-        "x1": 0.37,
-        "y1": 0.75,
-        "x2": 0.72,
-        "y2": 0.98,
-        "x3": 1,
-        "y3": 0.82,
-        "magnitude": 0.09
-      },
-      "Long Head": {
-        "x0": 0,
-        "y0": 0.36,
-        "x1": 0.36,
-        "y1": 0.72,
-        "x2": 0.68,
-        "y2": 0.88,
-        "x3": 1,
-        "y3": 0.53,
-        "magnitude": 0.04
-      }
-    },
-    "fatigue": 6.1,
-    "load_coeff": 0.59,
-    "load_multiplier": 2,
-    "load_offset": 20,
-    "is_isolation": false
-  },
-  {
-    "name": "30 SM Press",
-    "muscles_distr": {
-      "Clavicular Head": {
-        "x0": 0,
-        "y0": 0.9,
-        "x1": 0.31,
-        "y1": 1,
-        "x2": 0.65,
-        "y2": 0.54,
-        "x3": 1,
-        "y3": 0.16,
-        "magnitude": 0.35
-      },
-      "Sternal Head": {
-        "x0": 0,
-        "y0": 0.88,
-        "x1": 0.29,
-        "y1": 0.97,
-        "x2": 0.62,
-        "y2": 0.47,
-        "x3": 1,
-        "y3": 0.13,
-        "magnitude": 0.26
-      },
-      "Anterior Deltoid": {
-        "x0": 0,
-        "y0": 0.86,
-        "x1": 0.34,
-        "y1": 0.98,
-        "x2": 0.67,
-        "y2": 0.61,
-        "x3": 1,
-        "y3": 0.23,
-        "magnitude": 0.17
-      },
-      "Lateral Head": {
-        "x0": 0,
-        "y0": 0.38,
-        "x1": 0.36,
-        "y1": 0.78,
-        "x2": 0.72,
-        "y2": 1,
-        "x3": 1,
-        "y3": 0.78,
-        "magnitude": 0.09
-      },
-      "Medial Head": {
-        "x0": 0,
-        "y0": 0.42,
-        "x1": 0.36,
-        "y1": 0.76,
-        "x2": 0.72,
-        "y2": 0.98,
-        "x3": 1,
-        "y3": 0.82,
-        "magnitude": 0.09
-      },
-      "Long Head": {
-        "x0": 0,
-        "y0": 0.38,
-        "x1": 0.36,
-        "y1": 0.74,
-        "x2": 0.69,
-        "y2": 0.88,
-        "x3": 1,
-        "y3": 0.56,
-        "magnitude": 0.04
-      }
-    },
-    "fatigue": 6.4,
-    "load_coeff": 0.55,
     "load_multiplier": 2,
     "load_offset": 20,
     "is_isolation": false

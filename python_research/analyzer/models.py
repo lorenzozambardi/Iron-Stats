@@ -10,11 +10,33 @@ _GL3_T = (0.5 - _GL3_HALF_STEP, 0.5, 0.5 + _GL3_HALF_STEP)
 _GL3_W = (5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0)
 
 try:
+    from .bench_angle import (
+        LEGACY_SM_BENCH_NAMES,
+        SM_BENCH_ANGLE_MODEL,
+        SM_BENCH_DEFAULT_ANGLE,
+        SM_BENCH_MAX_ANGLE,
+        SM_BENCH_MIN_ANGLE,
+        SM_BENCH_SOLVER_ANGLES,
+        evaluate_sm_bench_functional,
+        format_sm_bench_name,
+        normalize_bench_angle,
+    )
     from .constants import COEFF_ASSISTED, COEFF_PARTIAL
 except ImportError:
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from analyzer.bench_angle import (
+        LEGACY_SM_BENCH_NAMES,
+        SM_BENCH_ANGLE_MODEL,
+        SM_BENCH_DEFAULT_ANGLE,
+        SM_BENCH_MAX_ANGLE,
+        SM_BENCH_MIN_ANGLE,
+        SM_BENCH_SOLVER_ANGLES,
+        evaluate_sm_bench_functional,
+        format_sm_bench_name,
+        normalize_bench_angle,
+    )
     from analyzer.constants import COEFF_ASSISTED, COEFF_PARTIAL
 
 
@@ -245,6 +267,11 @@ class Exercise:
     load_multiplier: float = 1.0
     load_offset: float = 0.0
     is_isolation: bool = False
+    angle_model: str | None = None
+    angle: int | None = None
+    default_angle: int = SM_BENCH_DEFAULT_ANGLE
+    min_angle: int = SM_BENCH_MIN_ANGLE
+    max_angle: int = SM_BENCH_MAX_ANGLE
 
     def __post_init__(self):
         if not all(
@@ -274,6 +301,64 @@ class Exercise:
                     total_mag += prof.magnitude
         return (weighted / total_mag) if total_mag > 0.0 else 0.3333
 
+
+
+def find_base_sm_bench_exercise(exercises: list[Exercise]) -> Exercise | None:
+    """Locate the parametric SM Bench template (or legacy SM entry) inside a DB."""
+    for ex in exercises:
+        if ex.angle_model == SM_BENCH_ANGLE_MODEL or ex.name.lower() == "sm bench":
+            return ex
+    for ex in exercises:
+        if ex.name.lower() in LEGACY_SM_BENCH_NAMES:
+            return ex
+    return None
+
+
+def build_sm_bench_exercise(
+    angle_deg: int,
+    base_exercise: Exercise | None = None,
+    custom_name: str | None = None,
+) -> Exercise:
+    """Construct an Exercise for an integer Smith Machine Bench angle in [-30, 90]."""
+    angle = normalize_bench_angle(angle_deg)
+    evaluated = evaluate_sm_bench_functional(angle)
+    load_mult = (
+        base_exercise.load_multiplier
+        if base_exercise is not None and base_exercise.load_multiplier > 0.0
+        else 2.0
+    )
+    load_off = base_exercise.load_offset if base_exercise is not None else 20.0
+    default_ang = (
+        base_exercise.default_angle
+        if base_exercise is not None
+        else SM_BENCH_DEFAULT_ANGLE
+    )
+    return Exercise(
+        name=custom_name or format_sm_bench_name(angle),
+        muscles_distr=evaluated["muscles_distr"],
+        fatigue=float(evaluated["fatigue"]),
+        load_coeff=float(evaluated["load_coeff"]),
+        load_multiplier=float(load_mult),
+        load_offset=float(load_off),
+        is_isolation=False,
+        angle_model=SM_BENCH_ANGLE_MODEL,
+        angle=angle,
+        default_angle=default_ang,
+        min_angle=SM_BENCH_MIN_ANGLE,
+        max_angle=SM_BENCH_MAX_ANGLE,
+    )
+
+
+def expand_parametric_exercises_for_solver(db: list[Exercise]) -> list[Exercise]:
+    """Expand parametric SM Bench entries into representative discrete angles for the SA solver."""
+    expanded: list[Exercise] = []
+    for ex in db:
+        if ex.angle_model == SM_BENCH_ANGLE_MODEL and ex.name.lower() == "sm bench":
+            for ang in SM_BENCH_SOLVER_ANGLES:
+                expanded.append(build_sm_bench_exercise(ang, ex))
+        else:
+            expanded.append(ex)
+    return expanded
 
 
 import importlib.resources
@@ -308,6 +393,11 @@ if _raw_exercises_json is not None:
                 load_multiplier=float(_ex.get("load_multiplier", 1.0)),
                 load_offset=float(_ex.get("load_offset", 0.0)),
                 is_isolation=bool(_ex.get("is_isolation", False)),
+                angle_model=_ex.get("angle_model"),
+                angle=int(_ex["angle"]) if _ex.get("angle") is not None else None,
+                default_angle=int(_ex.get("default_angle", SM_BENCH_DEFAULT_ANGLE)),
+                min_angle=int(_ex.get("min_angle", SM_BENCH_MIN_ANGLE)),
+                max_angle=int(_ex.get("max_angle", SM_BENCH_MAX_ANGLE)),
             )
         )
 

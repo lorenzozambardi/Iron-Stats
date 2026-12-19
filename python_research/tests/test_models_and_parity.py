@@ -772,6 +772,97 @@ def test_two_compartment_fatigue_v2_invariants() -> None:
     assert 0.0 <= raw["balance"] <= 1.0
 
 
+def test_sm_bench_continuous_angle_functional_and_parser() -> None:
+    from analyzer.bench_angle import (
+        SM_BENCH_ANGLE_MODEL,
+        SM_BENCH_MAX_ANGLE,
+        SM_BENCH_MIN_ANGLE,
+        SM_BENCH_SOLVER_ANGLES,
+        evaluate_sm_bench_functional,
+        format_sm_bench_name,
+        parse_sm_bench_angle,
+    )
+    from analyzer.models import build_sm_bench_exercise
+
+    # Consolidated default DB has one parametric SM Bench and no 30 SM Press
+    sm_entries = [e for e in exercises_list if "sm " in f"{e.name.lower()} " or e.name.lower().startswith("sm ")]
+    assert [e.name for e in sm_entries] == ["SM Bench"]
+    assert sm_entries[0].angle_model == SM_BENCH_ANGLE_MODEL
+    assert all(e.name != "30 SM Press" for e in exercises_list)
+
+    # All 121 integer angles [-30..90] produce valid monotone Bezier profiles summing to 1.0
+    for angle in range(SM_BENCH_MIN_ANGLE, SM_BENCH_MAX_ANGLE + 1):
+        ex = build_sm_bench_exercise(angle)
+        assert ex.angle == angle
+        assert abs(sum(p.magnitude for p in ex.muscles_distr.values()) - 1.0) < 1e-12
+        for prof in ex.muscles_distr.values():
+            assert 0.0 <= prof.x0 < prof.x1 < prof.x2 < prof.x3 <= 1.0
+            assert 0.0 <= min(prof.y0, prof.y1, prof.y2, prof.y3)
+            assert max(prof.y0, prof.y1, prof.y2, prof.y3) <= 1.0
+            assert prof.exact_area() > 0.05
+
+    # Biomechanical trends across decline -> flat -> incline -> overhead
+    m_dec = evaluate_sm_bench_functional(-15)["muscles_distr"]
+    m_flat = evaluate_sm_bench_functional(0)["muscles_distr"]
+    m_35 = evaluate_sm_bench_functional(35)["muscles_distr"]
+    m_60 = evaluate_sm_bench_functional(60)["muscles_distr"]
+    m_85 = evaluate_sm_bench_functional(85)["muscles_distr"]
+    assert m_dec["Costal Head"]["magnitude"] > m_flat["Costal Head"]["magnitude"]
+    assert "Costal Head" not in m_35
+    assert m_flat["Sternal Head"]["magnitude"] > m_35["Sternal Head"]["magnitude"] > m_60["Sternal Head"]["magnitude"]
+    assert "Sternal Head" not in m_85
+    assert m_35["Clavicular Head"]["magnitude"] > m_flat["Clavicular Head"]["magnitude"]
+    assert m_35["Clavicular Head"]["magnitude"] > m_60["Clavicular Head"]["magnitude"] > m_85["Clavicular Head"]["magnitude"]
+    assert m_dec["Anterior Deltoid"]["magnitude"] < m_flat["Anterior Deltoid"]["magnitude"] < m_35["Anterior Deltoid"]["magnitude"] < m_60["Anterior Deltoid"]["magnitude"] < m_85["Anterior Deltoid"]["magnitude"]
+    assert "Lateral Deltoid" not in m_flat
+    assert m_85["Lateral Deltoid"]["magnitude"] > m_60["Lateral Deltoid"]["magnitude"] > 0.0
+
+    # Parser angle resolution, legacy SM Press aliases, non-SM rejection, and override inheritance
+    assert parse_sm_bench_angle("27 SM Bench | 3'") == 27
+    assert parse_sm_bench_angle("-15 SM Bench") == -15
+    assert parse_sm_bench_angle("30 SM Press | 2'30\"") == 30
+    assert parse_sm_bench_angle("Spinte mp 30° 3\" eccentrica") == 30
+    assert parse_sm_bench_angle("SM 15 ultime 2 forzato fermo in basso 1\" 2s") == 15
+    assert parse_sm_bench_angle("Flat SM Bench 2s") == 0
+    assert parse_sm_bench_angle("Smith Squat 20") is None
+    assert parse_sm_bench_angle("Flat Barbell Bench") is None
+
+    ex_27 = match_exercise("27 SM Bench | 3'", exercises_list)
+    assert ex_27 is not None and ex_27.name == "27 SM Bench" and ex_27.angle == 27
+    ex_30_press = match_exercise("30 SM Press | 2'30\"", exercises_list)
+    assert ex_30_press is not None and ex_30_press.name == "30 SM Bench" and ex_30_press.angle == 30
+
+    log = (
+        "override: SM Bench | load_offset=15 | load_multiplier=1\n"
+        "override: 27 SM Bench | fatigue=7.2\n"
+        "# 1\n"
+        "27 SM Bench | 3' | 1-0-2-0\n"
+        "80.. 10@9\n"
+        "35 SM Bench | 3' | 1-0-2-0\n"
+        "75.. 10@9\n"
+    )
+    parsed = analyze_workout_log(log, exercises_list)
+    assert len(parsed) == 2
+    assert parsed[0].exercise_obj.name == "27 SM Bench"
+    assert parsed[0].exercise_obj.fatigue == pytest.approx(7.2)
+    assert parsed[0].exercise_obj.load_offset == pytest.approx(15.0)
+    assert parsed[0].exercise_obj.load_multiplier == pytest.approx(1.0)
+    assert parsed[1].exercise_obj.name == "35 SM Bench"
+    assert parsed[1].exercise_obj.load_offset == pytest.approx(15.0)
+    assert parsed[1].exercise_obj.load_multiplier == pytest.approx(1.0)
+
+    # Solver expands SM Bench into discrete representative angles
+    cfg = SolverConfig()
+    cfg.days = 1
+    cfg.calibration_steps = 0
+    slv = WorkoutSolver(cfg)
+    solver_names = {e.name for e in slv.db}
+    for ang in SM_BENCH_SOLVER_ANGLES:
+        assert format_sm_bench_name(ang) in solver_names
+    assert "SM Bench" not in solver_names
+
+
+
 
 
 

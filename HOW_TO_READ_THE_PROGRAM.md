@@ -4,7 +4,24 @@ This document explains in natural language the notation used to write and interp
 
 ## General Structure
 Each program is divided into **Days** (or training sessions), indicated by the `#` symbol followed by the day number (e.g., `# 1`, `# 2`).
-Below each day, you will find the various exercises to perform. Each exercise is described by a text block consisting of a **header line** (which describes the exercise) and several **weekly progression lines** below it.
+Below each day, you can optionally include a `Dates:` block listing the calendar date (`DD-MM-YYYY`) of each microcycle/week for that session, followed by the exercises to perform. Each exercise is described by a text block consisting of a **header line** (which describes the exercise) and several **weekly progression lines** below it.
+
+## Session Dates (Optional)
+Right under each session header (`# 1`, `# 2`, ...), you can add a `Dates:` block to keep a time reference for macro and micro cycles:
+
+```markdown
+# 1
+Dates:
+05-01-2026
+12-01-2026
+
+# 2
+Dates:
+07-01-2026
+```
+
+- Each line under `Dates:` corresponds in order to Week 1, Week 2, etc. for all exercises in that session.
+- Use `DD-MM-YYYY` (or `-` as a placeholder for a skipped/undated microcycle).
 
 ## Exercise Header
 The first line of each block defines the basic parameters of the exercise. The information is separated by the `|` (pipe) symbol. The format is:
@@ -14,6 +31,7 @@ The first line of each block defines the basic parameters of the exercise. The i
 **Examples:**
 - `Lat Machine | 3' | last half reps`: Indicates the "Lat Machine" exercise, with 3 minutes (3') of rest between sets. The note specifies to do "half repetitions" at the end of the set.
 - `Cable French Press | 2' | 1-0-3-1`: "Cable French Press" exercise with 2 minutes of rest. The numbers indicate the *Execution tempo* (e.g., Concentric phase - Pause - Eccentric phase - Pause in seconds).
+- `27 SM Bench | 3' | 1-1-2-1`: Smith Machine Bench Press at an exact **27°** bench incline. Any integer angle from `-30°` (decline) to `90°` (upright overhead) is supported (`Flat SM Bench` for `0°`, `<angle> SM Bench` or `SM Bench <angle>` for any integer angle); muscle distribution, Bézier tension curves, fatigue, and load coefficient are computed continuously from the bench angle functional. Legacy `30 SM Press` / `Spinte mp 30°` headers remain automatically supported.
 
 ## The Weeks (Progression)
 The subsequent lines below the header indicate the **mesocycle weeks** (usually 4 or 5 lines, one for each week). Reading these lines from top to bottom allows you to see how the load or the number of repetitions progresses over time.

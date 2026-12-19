@@ -5,6 +5,7 @@ import rehypeKatex from 'rehype-katex';
 import { Settings, Target, BookOpen, Sliders, Activity, Scale, Play, Save, Bot } from 'lucide-react';
 import { MUSCLES } from '../parser';
 import { WorkoutSolver, calculateRest } from '../solver';
+import { migrateLegacySmBenchExercises } from '../benchAngleModel';
 import defaultExercises from '../defaultExercises.json';
 
 const MACRO_MUSCLES = Array.from(new Set(Object.values(MUSCLES))).sort();
@@ -154,7 +155,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
       })
       .then(exs => {
         if (mountedRef.current && !volumeDistTouchedRef.current && Array.isArray(exs) && exs.length > 0) {
-          setVolumeDist(buildDefaultVolumeDist(exs));
+          setVolumeDist(buildDefaultVolumeDist(migrateLegacySmBenchExercises(exs)));
         }
       })
       .catch(() => {
@@ -211,7 +212,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
 
       const exRes = await fetch('/api/exercises');
       if (!exRes.ok) throw new Error('Failed to load exercises database');
-      const exercises = await exRes.json();
+      const exercises = migrateLegacySmBenchExercises(await exRes.json());
       if (shouldCancel()) return;
 
       // Allow the browser to render the "loading" state

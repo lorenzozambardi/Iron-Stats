@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Plus } from 'lucide-react';
+import { SM_BENCH_ANGLE_MODEL, SM_BENCH_MAX_ANGLE, SM_BENCH_MIN_ANGLE } from '../../benchAngleModel';
 import { fuzzyScoreLower } from '../helpers';
 
 const DatabaseTab = React.memo(({ 
@@ -18,6 +19,9 @@ const DatabaseTab = React.memo(({
     return activeExercises.map(ex => ({
       ex,
       lowerName: ex.name.toLowerCase(),
+      lowerAliases: ex.angle_model === SM_BENCH_ANGLE_MODEL
+        ? ['flat sm bench', 'incline sm bench', 'decline sm bench', 'sm press', 'smith bench', 'bench angle']
+        : [],
       lowerMuscles: Object.keys(ex.muscles_distr).map(m => m.toLowerCase())
     }));
   }, [activeExercises]);
@@ -31,6 +35,10 @@ const DatabaseTab = React.memo(({
     for (let i = 0; i < searchIndex.length; i++) {
       const item = searchIndex[i];
       let bestScore = fuzzyScoreLower(lowerSearch, item.lowerName);
+      for (let j = 0; j < item.lowerAliases.length; j++) {
+        const aScore = fuzzyScoreLower(lowerSearch, item.lowerAliases[j]);
+        if (aScore > bestScore) bestScore = aScore;
+      }
       for (let j = 0; j < item.lowerMuscles.length; j++) {
         const mScore = fuzzyScoreLower(lowerSearch, item.lowerMuscles[j]);
         if (mScore > bestScore) bestScore = mScore;
@@ -134,11 +142,18 @@ const DatabaseTab = React.memo(({
               >
                 <div className="ex-card-header">
                   <h4 className="ex-card-title">{ex.name}</h4>
-                  {overriddenExercisesSet.has(ex.name.toLowerCase()) && (
-                    <span className="ex-override-badge">
-                      Overridden for {currentProgram}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    {ex.angle_model === SM_BENCH_ANGLE_MODEL && (
+                      <span className="ex-override-badge">
+                        {SM_BENCH_MIN_ANGLE}°..{SM_BENCH_MAX_ANGLE}°
+                      </span>
+                    )}
+                    {overriddenExercisesSet.has(ex.name.toLowerCase()) && (
+                      <span className="ex-override-badge">
+                        Overridden for {currentProgram}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

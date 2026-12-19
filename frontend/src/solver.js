@@ -1,4 +1,5 @@
 import defaultExercises from './defaultExercises.json';
+import { expandParametricExercisesForSolver } from './benchAngleModel';
 import { bezierArea, bezierPartialFraction, solveBezierY, validateBezierProfile } from './components/helpers';
 import {
     MUSCLES,
@@ -261,9 +262,10 @@ export class WorkoutSolver {
 
         this.resolution = 50;
 
-        // Deduplicate by exercise name (keeping last definition) so ex_curves lookups stay consistent
+        // Expand angle-parametric exercises into representative discrete bench angles, then deduplicate by name
+        const expandedDb = expandParametricExercisesForSolver(db);
         const seenNames = new Map();
-        for (const ex of db) {
+        for (const ex of expandedDb) {
             seenNames.set(ex.name, ex);
         }
         const uniqueDb = Array.from(seenNames.values());

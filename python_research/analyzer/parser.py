@@ -4,13 +4,22 @@ import math
 import re
 import sys
 
+from .bench_angle import SM_BENCH_DEFAULT_ANGLE, parse_sm_bench_angle
 from .constants import HARD_MAP, SORTED_HARD_MAP_KEYS
 from .metrics import (
     calculate_set_fatigue_components,
     calculate_set_tuts,
     compute_effective_tut,
 )
-from .models import Exercise, SetData, WeekData, WorkoutExercise, coerce_muscles_distr
+from .models import (
+    Exercise,
+    SetData,
+    WeekData,
+    WorkoutExercise,
+    build_sm_bench_exercise,
+    coerce_muscles_distr,
+    find_base_sm_bench_exercise,
+)
 
 
 def levenshtein_distance(s1: str, s2: str) -> int:
@@ -133,6 +142,12 @@ def match_exercise(raw_name: str, exercises: list[Exercise]) -> Exercise | None:
     for ex in exercises:
         if ex.name.lower() == raw_clean:
             return ex
+
+    base_sm = find_base_sm_bench_exercise(exercises)
+    if base_sm is not None:
+        sm_angle = parse_sm_bench_angle(raw_name, base_sm.default_angle)
+        if sm_angle is not None:
+            return build_sm_bench_exercise(sm_angle, base_sm)
 
     for key, pattern in HARD_MAP_PATTERNS:
         if pattern.search(raw_lower):
@@ -344,6 +359,11 @@ def analyze_workout_log(
                 load_multiplier=ex.load_multiplier,
                 load_offset=ex.load_offset,
                 is_isolation=ex.is_isolation,
+                angle_model=ex.angle_model,
+                angle=ex.angle,
+                default_angle=ex.default_angle,
+                min_angle=ex.min_angle,
+                max_angle=ex.max_angle,
             )
         )
 
@@ -362,15 +382,24 @@ def analyze_workout_log(
                     None,
                 )
                 if not ex_obj:
-                    ex_obj = Exercise(
-                        name=ex_name,
-                        muscles_distr={},
-                        fatigue=5.0,
-                        load_coeff=0.5,
-                        load_multiplier=1.0,
-                        load_offset=0.0,
-                        is_isolation=False,
+                    base_sm = find_base_sm_bench_exercise(local_exercises)
+                    sm_angle = (
+                        parse_sm_bench_angle(ex_name, base_sm.default_angle if base_sm else SM_BENCH_DEFAULT_ANGLE)
+                        if base_sm is not None
+                        else None
                     )
+                    if sm_angle is not None:
+                        ex_obj = build_sm_bench_exercise(sm_angle, base_sm, ex_name)
+                    else:
+                        ex_obj = Exercise(
+                            name=ex_name,
+                            muscles_distr={},
+                            fatigue=5.0,
+                            load_coeff=0.5,
+                            load_multiplier=1.0,
+                            load_offset=0.0,
+                            is_isolation=False,
+                        )
                     local_exercises.append(ex_obj)
 
                 parts = prop_str.split("|")

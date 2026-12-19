@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { MUSCLES } from '../parser';
+import { SM_BENCH_ANGLE_MODEL } from '../benchAngleModel';
 import { formatDisplayDate } from '../profileUtils';
 import { formatRestTime, groupSets } from './helpers';
 
@@ -184,6 +185,11 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                         )}
                       </div>
                       <div className="preview-badges">
+                        {ex.exercise_obj?.angle_model === SM_BENCH_ANGLE_MODEL && (
+                          <span className="badge">
+                            {ex.exercise_obj.angle ?? ex.exercise_obj.default_angle ?? 0}°
+                          </span>
+                        )}
                         <span className="badge">{formatRestTime(ex.rest_seconds)} rest</span>
                         {ex.concentric !== undefined && (
                           <span className="badge tempo">

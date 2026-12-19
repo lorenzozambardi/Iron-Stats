@@ -1,4 +1,10 @@
 import { bezierArea, bezierPartialFraction } from './components/helpers';
+import {
+  SM_BENCH_DEFAULT_ANGLE,
+  buildSmBenchExercise,
+  findBaseSmBenchExercise,
+  parseSmBenchAngle,
+} from './benchAngleModel';
 
 const COEFF_ASSISTED = 0.5;
 const COEFF_PARTIAL = 0.33;
@@ -160,15 +166,23 @@ export function getExercisesWithOverrides(logText, globalExercises) {
         
         let exObj = localExercises.find(ex => ex.name.toLowerCase() === exName.toLowerCase());
         if (!exObj) {
-          exObj = {
-            name: exName,
-            muscles_distr: {},
-            fatigue: 5.0,
-            load_coeff: 0.5,
-            load_multiplier: 1.0,
-            load_offset: 0.0,
-            is_isolation: false
-          };
+          const baseSm = findBaseSmBenchExercise(localExercises);
+          const smAngle = baseSm
+            ? parseSmBenchAngle(exName, baseSm.default_angle ?? SM_BENCH_DEFAULT_ANGLE)
+            : null;
+          if (smAngle !== null) {
+            exObj = buildSmBenchExercise(smAngle, baseSm, exName);
+          } else {
+            exObj = {
+              name: exName,
+              muscles_distr: {},
+              fatigue: 5.0,
+              load_coeff: 0.5,
+              load_multiplier: 1.0,
+              load_offset: 0.0,
+              is_isolation: false
+            };
+          }
           localExercises.push(exObj);
         }
         
@@ -297,15 +311,6 @@ const HARD_MAP = {
   "spinte 45": "45 DB Bench", "spinte db 45": "45 DB Bench", "spinte manubri 45": "45 DB Bench",
   "panca piana": "Flat Barbell Bench", "panca piana bil": "Flat Barbell Bench",
   "panca 20": "20 Barbell Bench", "panca 32": "32 Barbell Bench", "panca 45": "45 Barbell Bench",
-  "sm piana": "Flat SM Bench", 
-  "sm 20": "20 SM Bench", "20 sm": "20 SM Bench",
-  "sm 32": "32 SM Bench", "32 sm": "32 SM Bench",
-  "sm 38": "38 SM Bench", "38 sm": "38 SM Bench",
-  "sm 42": "42 SM Bench", "42 sm": "42 SM Bench",
-  "sm 45": "42 SM Bench", "45 sm": "42 SM Bench", "45 sm bench": "42 SM Bench",
-  "sm press 30": "30 SM Press", "smith 30": "30 SM Press",
-  "spinte mp 30": "30 SM Press", "sm 30": "30 SM Press", "sm 15": "20 SM Bench",
-  "sm20": "20 SM Bench", "sm32": "32 SM Bench", "sm38": "38 SM Bench", "sm42": "42 SM Bench",
   "croci db": "DB Flies", "croci manubri": "DB Flies",
   "croci cavo basso": "Low Cable Flies", "croci basse": "Low Cable Flies",
   "croci cavo alto": "High Cable Flies", "croci alte": "High Cable Flies",
@@ -411,6 +416,15 @@ export function matchExercise(rawName, exercises) {
   for (const ex of exercises) {
     if (ex.name.toLowerCase() === rawClean) {
       return ex;
+    }
+  }
+
+  // Dynamic parametric resolution for Smith Machine Bench across any integer angle [-30, 90]
+  const baseSm = findBaseSmBenchExercise(exercises);
+  if (baseSm) {
+    const smAngle = parseSmBenchAngle(rawName, baseSm.default_angle ?? SM_BENCH_DEFAULT_ANGLE);
+    if (smAngle !== null) {
+      return buildSmBenchExercise(smAngle, baseSm);
     }
   }
 

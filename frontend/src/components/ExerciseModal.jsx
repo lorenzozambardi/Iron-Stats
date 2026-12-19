@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Trash2, Sliders } from 'lucide-react';
+import { Trash2, Sliders, Minus, Plus } from 'lucide-react';
 import {
   LineChart,
   Line,
@@ -11,9 +11,22 @@ import {
   ReferenceLine
 } from 'recharts';
 import { MUSCLES } from '../parser';
+import {
+  SM_BENCH_ANGLE_MODEL,
+  SM_BENCH_DEFAULT_ANGLE,
+  SM_BENCH_MAX_ANGLE,
+  SM_BENCH_MIN_ANGLE,
+  evaluateSmBenchFunctional,
+  formatSmBenchName,
+  getBenchAngleZoneLabel,
+  musclesDistrToFormMuscles,
+  normalizeBenchAngle,
+} from '../benchAngleModel';
 import { solveBezierY, getBezierCurveData } from './helpers';
 import BezierEditor from '../BezierEditor';
 import { TensionRomSlider } from './FilterControls';
+
+const SM_BENCH_PRESET_ANGLES = [-15, 0, 15, 20, 30, 45, 60, 85];
 
 export const ExerciseModal = ({
   showExerciseModal,
@@ -43,6 +56,31 @@ export const ExerciseModal = ({
   }, [exerciseForm]);
 
   const [curveSnapshot, setCurveSnapshot] = useState(null);
+  const [angleDraftState, setAngleDraftState] = useState(null);
+
+  const isParametricSmBench = exerciseForm?.angle_model === SM_BENCH_ANGLE_MODEL;
+  const currentBenchAngle = normalizeBenchAngle(exerciseForm?.bench_angle ?? SM_BENCH_DEFAULT_ANGLE);
+  const angleDraft = (angleDraftState && angleDraftState.forName === exerciseForm?.name && angleDraftState.forAngle === currentBenchAngle)
+    ? angleDraftState.text
+    : null;
+  const setAngleDraft = (text) => {
+    setAngleDraftState(text === null ? null : { forName: exerciseForm?.name, forAngle: currentBenchAngle, text });
+  };
+
+  const applyBenchAngle = (rawAngle) => {
+    const nextAngle = normalizeBenchAngle(rawAngle, currentBenchAngle);
+    const evaluated = evaluateSmBenchFunctional(nextAngle);
+    setExerciseForm({
+      ...exerciseForm,
+      bench_angle: nextAngle,
+      fatigue: evaluated.fatigue,
+      load_coeff: evaluated.load_coeff,
+      muscles: musclesDistrToFormMuscles(evaluated.muscles_distr),
+    });
+    setEditingCurveIndex(null);
+    setCurveSnapshot(null);
+    setExerciseError('');
+  };
 
   const muscleSum = useMemo(() => {
     return (exerciseForm?.muscles || []).reduce((sum, m) => sum + m.percentage, 0);
@@ -188,6 +226,223 @@ export const ExerciseModal = ({
               </span>
             </div>
           </div>
+
+          {isParametricSmBench && (
+            <div style={{
+              background: 'var(--bg-secondary)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--card-radius)',
+              padding: isMobile ? '12px' : '14px 16px',
+              boxShadow: 'var(--card-shadow)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Bench Incline Angle
+                  </span>
+                  <span style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: 'var(--accent-primary-subtle)',
+                    color: 'var(--accent-primary)',
+                    border: '1px solid var(--accent-primary-glow)',
+                  }}>
+                    {getBenchAngleZoneLabel(currentBenchAngle)}
+                  </span>
+                </div>
+                <span style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border-color)',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  Log as: <strong style={{ color: 'var(--text-primary)' }}>{formatSmBenchName(currentBenchAngle)}</strong>
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  aria-label="Decrease bench angle"
+                  disabled={currentBenchAngle <= SM_BENCH_MIN_ANGLE}
+                  onClick={() => {
+                    setAngleDraft(null);
+                    applyBenchAngle(currentBenchAngle - 1);
+                  }}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: 'var(--button-radius)',
+                    background: 'var(--bg-primary)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: currentBenchAngle <= SM_BENCH_MIN_ANGLE ? 'not-allowed' : 'pointer',
+                    opacity: currentBenchAngle <= SM_BENCH_MIN_ANGLE ? 0.4 : 1,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Minus size={14} />
+                </button>
+
+                <div style={{
+                  position: 'relative',
+                  width: '92px',
+                  flexShrink: 0,
+                }}>
+                  <input
+                    type="number"
+                    aria-label="Bench incline angle in degrees"
+                    min={SM_BENCH_MIN_ANGLE}
+                    max={SM_BENCH_MAX_ANGLE}
+                    step="1"
+                    className="modal-input"
+                    style={{
+                      ...fieldInputStyle,
+                      padding: '8px 24px 8px 10px',
+                      textAlign: 'center',
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                    value={angleDraft !== null ? angleDraft : currentBenchAngle}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (/^-?\d+$/.test(raw.trim())) {
+                        const parsed = parseInt(raw.trim(), 10);
+                        if (parsed >= SM_BENCH_MIN_ANGLE && parsed <= SM_BENCH_MAX_ANGLE) {
+                          setAngleDraft(null);
+                          applyBenchAngle(parsed);
+                          return;
+                        }
+                      }
+                      setAngleDraft(raw);
+                    }}
+                    onBlur={() => {
+                      if (angleDraft !== null && angleDraft.trim() !== '' && angleDraft.trim() !== '-') {
+                        applyBenchAngle(parseInt(angleDraft.trim(), 10));
+                      }
+                      setAngleDraft(null);
+                    }}
+                  />
+                  <span style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none',
+                  }}>
+                    °
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Increase bench angle"
+                  disabled={currentBenchAngle >= SM_BENCH_MAX_ANGLE}
+                  onClick={() => {
+                    setAngleDraft(null);
+                    applyBenchAngle(currentBenchAngle + 1);
+                  }}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: 'var(--button-radius)',
+                    background: 'var(--bg-primary)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: currentBenchAngle >= SM_BENCH_MAX_ANGLE ? 'not-allowed' : 'pointer',
+                    opacity: currentBenchAngle >= SM_BENCH_MAX_ANGLE ? 0.4 : 1,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Plus size={14} />
+                </button>
+
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <input
+                    type="range"
+                    aria-label="Bench incline angle slider"
+                    min={SM_BENCH_MIN_ANGLE}
+                    max={SM_BENCH_MAX_ANGLE}
+                    step="1"
+                    value={currentBenchAngle}
+                    onChange={(e) => {
+                      setAngleDraft(null);
+                      applyBenchAngle(parseInt(e.target.value, 10));
+                    }}
+                    style={{
+                      width: '100%',
+                      accentColor: 'var(--accent-primary)',
+                      cursor: 'pointer',
+                    }}
+                  />
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.64rem',
+                    color: 'var(--text-muted)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}>
+                    <span>-30°</span>
+                    <span>0°</span>
+                    <span>30°</span>
+                    <span>60°</span>
+                    <span>90°</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {SM_BENCH_PRESET_ANGLES.map((preset) => {
+                  const active = currentBenchAngle === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setAngleDraft(null);
+                        applyBenchAngle(preset);
+                      }}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '999px',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        cursor: 'pointer',
+                        background: active ? 'var(--accent-primary)' : 'var(--bg-primary)',
+                        color: active ? '#fff' : 'var(--text-secondary)',
+                        border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
+                      }}
+                    >
+                      {preset === 0 ? '0° Flat' : `${preset}°`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                Tension curves, muscle distribution, fatigue, and load coefficient are computed continuously for any integer bench angle ({SM_BENCH_MIN_ANGLE}° to {SM_BENCH_MAX_ANGLE}°). Use e.g. <strong style={{ color: 'var(--text-secondary)' }}>27 SM Bench</strong> in any logbook.
+              </p>
+            </div>
+          )}
 
           <div>
             {exerciseForm.muscles.length > 0 && (

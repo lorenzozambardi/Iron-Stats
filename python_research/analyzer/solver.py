@@ -19,7 +19,7 @@ try:
         FATIGUE_TUT_EXP,
         MUSCLES,
     )
-    from .models import Exercise, exercises_list
+    from .models import Exercise, exercises_list, expand_parametric_exercises_for_solver
 except ImportError:
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,7 +35,11 @@ except ImportError:
         FATIGUE_TUT_EXP,
         MUSCLES,
     )
-    from analyzer.models import Exercise, exercises_list
+    from analyzer.models import (
+        Exercise,
+        exercises_list,
+        expand_parametric_exercises_for_solver,
+    )
 
 _SOLVER_RIR_DENOM = 1.0 - math.exp(-FATIGUE_RIR_DECAY)
 _SOLVER_PART_SYS_SCALE = FATIGUE_BETA_PART_SYS * (0.5 ** FATIGUE_TUT_EXP)
@@ -256,8 +260,9 @@ class WorkoutSolver:
         raw_db = exercises_list if db is None else db
         if not raw_db:
             raise ValueError("Exercise database cannot be empty")
-        # Deduplicate by exercise name (keeping last definition) matching solver.js
-        self.db = list({ex.name: ex for ex in raw_db}.values())
+        # Expand parametric exercises into discrete angles, then deduplicate by name matching solver.js
+        expanded_db = expand_parametric_exercises_for_solver(raw_db)
+        self.db = list({ex.name: ex for ex in expanded_db}.values())
         self.resolution = 50
         self.max_ex_fatigue = max(10.0, max((ex.fatigue for ex in self.db), default=10.0))
         
