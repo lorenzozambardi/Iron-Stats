@@ -2475,6 +2475,11 @@ input::-webkit-list-button {
   #view-dashboard > .main-content-card {
     --card-radius: 22px;
   }
+  #view-dashboard > .main-content-card .profile-preview-card,
+  #view-dashboard > .main-content-card .metric-summary-card,
+  #view-dashboard > .main-content-card .chart-container {
+    border: none !important;
+  }
   #view-dashboard > .main-content-card > .glass-card-body {
     padding-left: 5px !important;
     padding-right: 5px !important;

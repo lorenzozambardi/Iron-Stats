@@ -1121,7 +1121,7 @@ const DashboardTab = ({
                   <div ref={filterContentRef} style={{
                     display: 'flex', flexDirection: 'column', gap: '12px',
                     padding: isMobile ? '12px' : '14px 16px',
-                    background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
+                    background: 'var(--bg-secondary)', border: isMobile ? 'none' : '1px solid var(--border-color)',
                     borderRadius: 'var(--card-radius)', boxShadow: 'var(--card-shadow)'
                   }}>
 
