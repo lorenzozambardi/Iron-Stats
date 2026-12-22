@@ -178,7 +178,7 @@ const iconButtonStyle = (size) => ({
   cursor: 'pointer',
   width: `${size}px`,
   height: `${size}px`,
-  borderRadius: '6px',
+  borderRadius: 'var(--button-radius)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -193,8 +193,8 @@ const metaCellStyle = {
   gap: '5px',
   background: 'var(--bg-primary)',
   border: '1px solid var(--border-color)',
-  borderRadius: '8px',
-  padding: '0 8px',
+  borderRadius: 'var(--button-radius)',
+  padding: '0 10px',
   minWidth: 0,
   boxSizing: 'border-box',
 };
@@ -224,8 +224,8 @@ const setWellStyle = {
   alignItems: 'center',
   background: 'var(--bg-secondary)',
   border: '1px solid var(--border-color)',
-  borderRadius: '7px',
-  padding: '0 7px',
+  borderRadius: 'var(--button-radius)',
+  padding: '0 10px',
   minWidth: 0,
   boxSizing: 'border-box',
 };
@@ -245,7 +245,7 @@ const sessionPillBtnStyle = {
   ...dashboardCardStyle,
   height: '30px',
   padding: '0 12px',
-  borderRadius: '999px',
+  borderRadius: 'var(--button-radius)',
   color: 'var(--text-secondary)',
   fontFamily: 'var(--font-sans)',
   fontSize: '0.74rem',
@@ -363,7 +363,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
           style={{
             background: 'var(--bg-primary)',
             border: '1px solid var(--border-color)',
-            borderRadius: '8px',
+            borderRadius: 'var(--card-radius)',
             padding: '7px 9px',
             display: 'flex',
             flexDirection: 'column',
@@ -381,7 +381,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
                   background: 'var(--accent-primary-subtle)',
                   border: '1px solid var(--accent-primary-glow)',
                   padding: '1px 7px',
-                  borderRadius: '999px',
+                  borderRadius: 'var(--button-radius)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -499,7 +499,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
               style={{
                 background: 'var(--bg-primary)',
                 border: '1px solid var(--border-color)',
-                borderRadius: '12px',
+                borderRadius: 'var(--card-radius)',
                 padding: '10px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -534,7 +534,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
                     style={{
                       height: '22px',
                       padding: '0 8px',
-                      borderRadius: '999px',
+                      borderRadius: 'var(--button-radius)',
                       background: 'var(--bg-secondary)',
                       border: '1px solid var(--border-color)',
                       color: 'var(--text-primary)',
@@ -646,7 +646,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
         title="Add Microcycle"
         style={{
           height: '28px',
-          borderRadius: '8px',
+          borderRadius: 'var(--button-radius)',
           background: 'var(--bg-primary)',
           border: '1px solid var(--border-color)',
           color: 'var(--text-secondary)',
@@ -715,7 +715,7 @@ const EasySessionGroup = memo(function EasySessionGroup({
               background: 'var(--accent-primary-subtle)',
               border: '1px solid var(--accent-primary-glow)',
               padding: '3px 8px',
-              borderRadius: '999px',
+              borderRadius: 'var(--button-radius)',
               flexShrink: 0,
             }}
           >
@@ -1216,7 +1216,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
               color: '#fff',
               border: 'none',
               padding: '10px 18px',
-              borderRadius: '999px',
+              borderRadius: 'var(--button-radius)',
               fontFamily: 'var(--font-sans)',
               fontSize: '0.85rem',
               fontWeight: 600,

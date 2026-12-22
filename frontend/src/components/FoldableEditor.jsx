@@ -98,13 +98,13 @@ const editorTheme = EditorView.theme({
   '.cm-tooltip-autocomplete': {
     backgroundColor: 'var(--bg-glass-active, #181818) !important',
     border: '1px solid var(--border-color, rgba(255, 255, 255, 0.15)) !important',
-    borderRadius: '8px !important',
+    borderRadius: 'var(--card-radius) !important',
     boxShadow: '0 10px 30px rgba(0, 0, 0, 0.7) !important',
     padding: '4px !important'
   },
   '.cm-tooltip-autocomplete ul li': {
     padding: '6px 12px !important',
-    borderRadius: '6px !important',
+    borderRadius: 'var(--button-radius) !important',
     fontSize: '0.85rem !important'
   },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {

@@ -217,7 +217,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                       style={{
                         padding: '10px 12px',
                         background: 'var(--bg-primary)',
-                        borderRadius: '10px',
+                        borderRadius: 'var(--card-radius)',
                         border: '1px solid var(--border-color)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -287,7 +287,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                                     style={{
                                       background: 'rgba(244, 63, 94, 0.06)',
                                       border: '1px solid rgba(244, 63, 94, 0.2)',
-                                      borderRadius: '6px',
+                                      borderRadius: 'var(--card-radius)',
                                       padding: '4px 6px',
                                       display: 'flex',
                                       flexDirection: 'column',

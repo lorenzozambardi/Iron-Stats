@@ -770,7 +770,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
             <div style={{
               background: 'rgba(255, 255, 255, 0.025)',
               border: '1px solid var(--border-color)',
-              borderRadius: '10px',
+              borderRadius: 'var(--card-radius)',
               padding: '12px',
             }}>
               {selectedMetricDetail.isBilateral && (
@@ -790,7 +790,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                       gap: '5px',
                       padding: '0 8px',
                       height: '24px',
-                      borderRadius: '999px',
+                      borderRadius: 'var(--button-radius)',
                       border: '1px solid var(--border-color)',
                       background: 'var(--bg-secondary)',
                       boxShadow: 'var(--card-shadow)',
@@ -835,7 +835,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                     }}>
                       <span style={{
                         padding: '2px 8px',
-                        borderRadius: '999px',
+                        borderRadius: 'var(--button-radius)',
                         background: 'rgba(255, 255, 255, 0.06)',
                         border: '1px solid var(--border-color)',
                         color: 'var(--text-secondary)',
@@ -889,7 +889,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                 background: 'var(--bg-primary)',
                 border: '1px solid var(--border-color)',
                 padding: '10px 12px',
-                borderRadius: '10px',
+                borderRadius: 'var(--card-radius)',
                 color: 'var(--text-primary)',
                 overflowX: 'auto',
                 textAlign: 'center',

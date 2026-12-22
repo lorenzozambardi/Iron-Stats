@@ -34,8 +34,8 @@ const inputStyle = {
   width: '100%',
   background: 'rgba(255, 255, 255, 0.04)',
   border: '1px solid var(--border-color)',
-  borderRadius: '10px',
-  padding: '8px 10px',
+  borderRadius: 'var(--button-radius)',
+  padding: '8px 14px',
   color: 'var(--text-primary)',
   fontSize: '0.9rem',
   fontFamily: 'var(--font-display)',
@@ -244,7 +244,7 @@ export default function ProfileEasyEditor({ profile, onChange, dateFormat = 'dd/
             dateFormat={dateFormat}
             ariaLabel="Log date"
             onChange={(e) => setLogDate(e.target.value || todayStr)}
-            style={{ width: '100%', padding: '7px 14px', fontSize: '0.78rem', borderRadius: '999px', justifyContent: 'center' }}
+            style={{ width: '100%', padding: '7px 14px', fontSize: '0.78rem', borderRadius: 'var(--button-radius)', justifyContent: 'center' }}
           />
           <button
             type="button"
@@ -383,7 +383,7 @@ export default function ProfileEasyEditor({ profile, onChange, dateFormat = 'dd/
               style={{
                 background: 'rgba(255, 255, 255, 0.025)',
                 border: '1px solid var(--border-color)',
-                borderRadius: '12px',
+                borderRadius: 'var(--card-radius)',
                 padding: '10px 12px',
                 display: 'flex',
                 flexDirection: 'column',

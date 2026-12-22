@@ -132,7 +132,7 @@ const CardModeToggle = React.memo(({ cardId, mode, modes = ['total', 'effective'
         padding: '0 8px',
         height: '24px',
         margin: '-3px -4px -3px 0',
-        borderRadius: '999px',
+        borderRadius: 'var(--button-radius)',
         border: '1px solid var(--border-color)',
         background: 'var(--bg-secondary)',
         boxShadow: 'var(--card-shadow)',
@@ -233,7 +233,7 @@ const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles
           contentStyle={{
             backgroundColor: 'var(--bg-glass-active)',
             border: '1px solid var(--border-color)',
-            borderRadius: '8px',
+            borderRadius: 'var(--card-radius)',
             color: 'var(--text-primary)',
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
@@ -1045,7 +1045,7 @@ const DashboardTab = ({
                 padding: '0 6px',
                 background: 'var(--bg-secondary)',
                 border: '1px solid var(--border-color)',
-                borderRadius: '99px',
+                borderRadius: 'var(--button-radius)',
                 boxShadow: '0 4px 10px rgba(0, 0, 0, 0.5)',
                 overflowX: 'auto',
                 scrollbarWidth: 'none',
@@ -1054,7 +1054,7 @@ const DashboardTab = ({
               <button
                 id="dash-compare-toggle"
                 className={`btn ${compareMode ? 'btn-secondary' : ''}`}
-                style={{ padding: '5px 12px', fontSize: '0.75rem', borderRadius: '99px', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => {
                   if (compareMode) {
                     disableCompareMode();
@@ -1092,7 +1092,7 @@ const DashboardTab = ({
               <button
                 id="mobile-filters-toggle"
                 className={`btn ${mobileFiltersOpen || hasAnyFilter ? 'btn-secondary' : ''}`}
-                style={{ marginLeft: 'auto', padding: '5px 12px', fontSize: '0.75rem', borderRadius: '99px', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ marginLeft: 'auto', padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => setMobileFiltersOpen(prev => !prev)}
               >
                 {mobileFilterSummary}
@@ -1131,7 +1131,7 @@ const DashboardTab = ({
                       <button
                         id="dash-compare-toggle"
                         className={`btn ${compareMode ? 'btn-secondary' : ''}`}
-                        style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '100px' }}
+                        style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: 'var(--button-radius)' }}
                         onClick={() => {
                           if (compareMode) {
                             disableCompareMode();
@@ -1175,7 +1175,7 @@ const DashboardTab = ({
                       // Compare mode: two columns, one per program
                       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>
                         {/* Program A filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', borderRadius: '12px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${currentProgram} (Selection A)` : currentProgram}
@@ -1200,7 +1200,7 @@ const DashboardTab = ({
                         </div>
 
                         {/* Program B filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', borderRadius: '12px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${compareProgram} (Selection B)` : compareProgram}
@@ -1283,7 +1283,7 @@ const DashboardTab = ({
                       <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
                         <button
                           className="btn"
-                          style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '99px', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
+                          style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: 'var(--button-radius)', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
                           onClick={clearAllDashFilters}
                         >
                           ✕ Clear Filters
@@ -1308,7 +1308,7 @@ const DashboardTab = ({
                         <div style={{
                           padding: '8px 14px',
                           background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)',
-                          borderRadius: '100px', fontSize: '0.8rem', fontWeight: 600,
+                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
                           color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
                         }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', flexShrink: 0 }} />
@@ -1322,7 +1322,7 @@ const DashboardTab = ({
                         <div style={{
                           padding: '8px 14px',
                           background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)',
-                          borderRadius: '100px', fontSize: '0.8rem', fontWeight: 600,
+                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
                           color: 'var(--accent-secondary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
                         }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
@@ -1543,7 +1543,7 @@ const DashboardTab = ({
                                 gap: '5px',
                                 padding: '0 9px',
                                 height: '24px',
-                                borderRadius: '999px',
+                                borderRadius: 'var(--button-radius)',
                                 border: '1px solid var(--border-color)',
                                 background: 'var(--bg-secondary)',
                                 boxShadow: 'var(--card-shadow)',

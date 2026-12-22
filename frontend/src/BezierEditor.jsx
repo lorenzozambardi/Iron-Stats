@@ -195,7 +195,7 @@ const BezierEditor = ({ value, onChange }) => {
   }, [p0, p1, p2, p3, toSvgX, toSvgY]);
 
   return (
-    <div style={{ position: 'relative', width: '300px', height: '200px', background: 'var(--bg-primary)', borderRadius: '12px', border: '1px solid var(--border-accent)', overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
+    <div style={{ position: 'relative', width: '300px', height: '200px', background: 'var(--bg-primary)', borderRadius: 'var(--card-radius)', border: '1px solid var(--border-accent)', overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
       <svg 
         ref={svgRef} 
         width="300" 

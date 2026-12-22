@@ -561,7 +561,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
                 style={{
                   width: '36px',
                   height: '36px',
-                  borderRadius: '99px',
+                  borderRadius: 'var(--button-radius)',
                   padding: 0,
                   display: 'flex',
                   justifyContent: 'center',
@@ -578,7 +578,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
                 style={{
                   width: '36px',
                   height: '36px',
-                  borderRadius: '99px',
+                  borderRadius: 'var(--button-radius)',
                   padding: 0,
                   display: 'flex',
                   justifyContent: 'center',
@@ -609,7 +609,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
               <button 
                 className="btn btn-primary" 
                 onClick={handleStartStop}
-                style={{ width: '100%', height: '100px', borderRadius: '99px', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
+                style={{ width: '100%', height: '100px', borderRadius: 'var(--button-radius)', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
               >
                 {isRunning ? <Pause size={36} fill="currentColor" /> : <Play size={36} fill="currentColor" />}
                 {isRunning ? 'Pause' : 'Start'}
@@ -617,7 +617,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
               <button 
                 className="btn" 
                 onClick={handleReset}
-                style={{ width: '100%', height: '100px', borderRadius: '99px', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--border-color)', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', color: '#fff', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
+                style={{ width: '100%', height: '100px', borderRadius: 'var(--button-radius)', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--border-color)', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', color: '#fff', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
               >
                 <RotateCcw size={32} />
                 Reset

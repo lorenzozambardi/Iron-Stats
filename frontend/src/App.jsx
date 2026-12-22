@@ -1904,7 +1904,7 @@ export default function App() {
               opacity: highlightStyle.opacity,
               transition: 'left var(--transition-normal), width var(--transition-normal), opacity var(--transition-fast)',
               pointerEvents: 'none',
-              borderRadius: '99px',
+              borderRadius: 'var(--button-radius)',
               background: 'var(--accent-primary-subtle)',
               boxShadow: '0 4px 15px rgba(0,0,0,0.2), 0 0 10px var(--accent-primary-glow)',
               border: 'none',
@@ -2206,7 +2206,7 @@ export default function App() {
                       <button
                         type="button"
                         className="btn"
-                        style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: '99px', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
+                        style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
                         onClick={clearAllEditorFilters}
                       >
                         ✕ Clear Filters

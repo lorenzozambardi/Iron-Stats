@@ -360,55 +360,55 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
     <div className="generator-container" style={{ display: 'flex', gap: '20px', height: '100%', overflow: 'hidden' }}>
 
       {/* Left Pane: Configuration UI */}
-      <div className="config-pane" style={{ flex: '1', overflowY: 'auto', padding: '20px', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid #333' }}>
+      <div className="config-pane" style={{ flex: '1', overflowY: 'auto', padding: '20px', background: 'var(--bg-secondary)', borderRadius: 'var(--card-radius)', border: '1px solid #333' }}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.2rem', marginBottom: '20px', borderBottom: '1px solid #333', paddingBottom: '10px' }}>
           <Settings size={20} color="#007aff" /> Generator Configuration (WIP)
         </h2>
 
         {/* Global Params */}
-        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: '8px' }}>
+        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: 'var(--card-radius)' }}>
           <h3 style={{ fontSize: '1rem', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Activity size={16} /> Global Limits
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Days (D) [3-7]</label>
-              <input type="number" min="3" max="7" value={globalParams.days} onChange={e => setGlobalParams({...globalParams, days: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+              <input type="number" min="3" max="7" value={globalParams.days} onChange={e => setGlobalParams({...globalParams, days: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Sets (Min - Max)</label>
               <div style={{ display: 'flex', gap: '5px' }}>
-                <input type="number" min="1" value={globalParams.minSets} onChange={e => setGlobalParams({...globalParams, minSets: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
-                <input type="number" min="1" value={globalParams.maxSets} onChange={e => setGlobalParams({...globalParams, maxSets: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.minSets} onChange={e => setGlobalParams({...globalParams, minSets: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.maxSets} onChange={e => setGlobalParams({...globalParams, maxSets: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
               </div>
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Reps (Min - Max)</label>
               <div style={{ display: 'flex', gap: '5px' }}>
-                <input type="number" min="1" value={globalParams.minReps} onChange={e => setGlobalParams({...globalParams, minReps: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
-                <input type="number" min="1" value={globalParams.maxReps} onChange={e => setGlobalParams({...globalParams, maxReps: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.minReps} onChange={e => setGlobalParams({...globalParams, minReps: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.maxReps} onChange={e => setGlobalParams({...globalParams, maxReps: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
               </div>
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Exercises/Day (Min - Max)</label>
               <div style={{ display: 'flex', gap: '5px' }}>
-                <input type="number" min="1" value={globalParams.minEx} onChange={e => setGlobalParams({...globalParams, minEx: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
-                <input type="number" min="1" value={globalParams.maxEx} onChange={e => setGlobalParams({...globalParams, maxEx: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.minEx} onChange={e => setGlobalParams({...globalParams, minEx: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" min="1" value={globalParams.maxEx} onChange={e => setGlobalParams({...globalParams, maxEx: parseGlobalInt(e.target.value)})} style={{ width: '50%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
               </div>
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Iterations (SA)</label>
-              <input type="number" step="1000" min="1000" value={globalParams.iterations} onChange={e => setGlobalParams({...globalParams, iterations: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+              <input type="number" step="1000" min="1000" value={globalParams.iterations} onChange={e => setGlobalParams({...globalParams, iterations: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: '#8e8e8e', marginBottom: '5px' }}>Calibration (Auto-Scale)</label>
-              <input type="number" step="100" min="0" max="5000" value={globalParams.calibrationSteps} onChange={e => setGlobalParams({...globalParams, calibrationSteps: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} title="Number of random programs to calibrate magnitudes. 0 to disable." />
+              <input type="number" step="100" min="0" max="5000" value={globalParams.calibrationSteps} onChange={e => setGlobalParams({...globalParams, calibrationSteps: parseGlobalInt(e.target.value)})} style={{ width: '100%', padding: '8px 14px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} title="Number of random programs to calibrate magnitudes. 0 to disable." />
             </div>
           </div>
         </div>
 
         {/* Volume Distribution (Macro & Micro) */}
-        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: '8px' }}>
+        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: 'var(--card-radius)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
             <h3 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Target size={16} /> Volume Distribution (Macro/Micro)
@@ -424,7 +424,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
               const mValid = mSum === 100;
               const isExpanded = expandedMacro === m;
               return (
-                <div key={m} style={{ background: 'var(--bg-secondary)', padding: '10px', borderRadius: '6px', border: `1px solid ${!mValid ? '#ff453a' : '#3a3a3a'}` }}>
+                <div key={m} style={{ background: 'var(--bg-secondary)', padding: '10px', borderRadius: 'var(--card-radius)', border: `1px solid ${!mValid ? '#ff453a' : '#3a3a3a'}` }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                     <button
                       onClick={() => setExpandedMacro(isExpanded ? null : m)}
@@ -472,7 +472,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         </div>
 
         {/* Multi-Objective Weights */}
-        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: '8px' }}>
+        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: 'var(--card-radius)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
             <h3 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Scale size={16} /> Objective Weights (Real Values)
@@ -483,7 +483,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
             {Object.entries(weights).map(([key, val]) => (
               <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <label style={{ width: '80px', fontSize: '0.85rem', color: '#d4d4d4', textTransform: 'capitalize' }}>w_{key}</label>
-                <input type="number" step="0.5" value={val} onChange={e => handleWeightChange(key, e.target.value)} style={{ width: '70px', padding: '6px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
+                <input type="number" step="0.5" value={val} onChange={e => handleWeightChange(key, e.target.value)} style={{ width: '70px', padding: '6px 12px', borderRadius: 'var(--button-radius)', background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', color: 'white' }} />
                 <div style={{ flex: '1', height: '8px', background: 'var(--bg-secondary)', borderRadius: '4px', overflow: 'hidden' }}>
                   <div style={{ width: `${normalizedWeights[key] * 100}%`, height: '100%', background: '#007aff' }}></div>
                 </div>
@@ -499,7 +499,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         </div>
 
         {/* Target Ratios */}
-        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: '8px' }}>
+        <div className="config-section" style={{ marginBottom: '25px', background: '#262626', padding: '15px', borderRadius: 'var(--card-radius)' }}>
           <h3 style={{ fontSize: '1rem', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Target size={16} /> Target Efficiency (0-100%)
           </h3>
@@ -515,7 +515,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         </div>
 
         {/* Muscle Target Curves */}
-        <div className="config-section" style={{ background: '#262626', padding: '15px', borderRadius: '8px' }}>
+        <div className="config-section" style={{ background: '#262626', padding: '15px', borderRadius: 'var(--card-radius)' }}>
           <h3 style={{ fontSize: '1rem', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sliders size={16} /> Target Curves by Muscle
           </h3>
@@ -526,7 +526,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
                 <select
                   value={muscleCurves[m]}
                   onChange={e => setMuscleCurves(prev => ({...prev, [m]: e.target.value}))}
-                  style={{ background: 'var(--bg-secondary)', color: 'white', border: '1px solid #3a3a3a', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', width: '160px' }}
+                  style={{ background: 'var(--bg-secondary)', color: 'white', border: '1px solid #3a3a3a', padding: '4px 12px', borderRadius: 'var(--button-radius)', fontSize: '0.8rem', width: '160px' }}
                 >
                   {CURVE_OPTIONS.map(opt => (
                     <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -540,33 +540,33 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         <button
           onClick={handleGenerate}
           disabled={isGenerating || !isVolumeValid}
-          style={{ marginTop: '20px', width: '100%', padding: '12px', background: (isGenerating || !isVolumeValid) ? '#636363' : '#30d158', color: (isGenerating || !isVolumeValid) ? '#b0b0b0' : 'black', border: 'none', borderRadius: '8px', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: (isGenerating || !isVolumeValid) ? 'not-allowed' : 'pointer' }}
+          style={{ marginTop: '20px', width: '100%', padding: '12px', background: (isGenerating || !isVolumeValid) ? '#636363' : '#30d158', color: (isGenerating || !isVolumeValid) ? '#b0b0b0' : 'black', border: 'none', borderRadius: 'var(--button-radius)', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: (isGenerating || !isVolumeValid) ? 'not-allowed' : 'pointer' }}
         >
           {isGenerating ? <Activity size={18} className="spin" /> : <Play size={18} />}
           {isGenerating ? 'Calculating...' : 'Start Solver'}
         </button>
 
         {error && (
-          <div style={{ marginTop: '15px', padding: '10px', background: 'rgba(255, 69, 58, 0.2)', color: '#ff453a', borderRadius: '8px', fontSize: '0.9rem' }}>
+          <div style={{ marginTop: '15px', padding: '10px', background: 'rgba(255, 69, 58, 0.2)', color: '#ff453a', borderRadius: 'var(--card-radius)', fontSize: '0.9rem' }}>
             <strong>Error:</strong> {error}
           </div>
         )}
       </div>
 
       {/* Right Pane: Markdown Documentation or Result */}
-      <div className="docs-pane" style={{ flex: '1', display: 'flex', flexDirection: 'column', padding: '20px', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid #333' }}>
+      <div className="docs-pane" style={{ flex: '1', display: 'flex', flexDirection: 'column', padding: '20px', background: 'var(--bg-secondary)', borderRadius: 'var(--card-radius)', border: '1px solid #333' }}>
 
         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: '1px solid #333', paddingBottom: '10px' }}>
           <button
             onClick={() => setRightTab('info')}
-            style={{ padding: '8px 16px', background: rightTab === 'info' ? '#007aff' : 'transparent', color: rightTab === 'info' ? 'white' : '#8e8e8e', border: 'none', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: rightTab === 'info' ? 'bold' : 'normal' }}
+            style={{ padding: '8px 16px', background: rightTab === 'info' ? '#007aff' : 'transparent', color: rightTab === 'info' ? 'white' : '#8e8e8e', border: 'none', borderRadius: 'var(--button-radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: rightTab === 'info' ? 'bold' : 'normal' }}
           >
             <BookOpen size={18} /> Mathematical Model
           </button>
           <button
             onClick={() => setRightTab('result')}
             disabled={!generatedResult}
-            style={{ padding: '8px 16px', background: rightTab === 'result' ? '#30d158' : 'transparent', color: rightTab === 'result' ? 'black' : (generatedResult ? 'white' : '#484848'), border: 'none', borderRadius: '8px', cursor: generatedResult ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: rightTab === 'result' ? 'bold' : 'normal' }}
+            style={{ padding: '8px 16px', background: rightTab === 'result' ? '#30d158' : 'transparent', color: rightTab === 'result' ? 'black' : (generatedResult ? 'white' : '#484848'), border: 'none', borderRadius: 'var(--button-radius)', cursor: generatedResult ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: rightTab === 'result' ? 'bold' : 'normal' }}
           >
             <Activity size={18} /> Generated Result
           </button>
@@ -607,16 +607,16 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
                 <div key={dIdx} style={{ minWidth: '320px', flex: '0 0 auto', display: 'flex', flexDirection: 'column' }}>
                   <h4 style={{ color: '#007aff', marginBottom: '15px', fontSize: '1.2rem', borderBottom: '2px solid #3a3a3a', paddingBottom: '10px' }}>Day {dIdx + 1}</h4>
                   {day.map((ex, exIdx) => (
-                    <div key={exIdx} style={{ background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', borderRadius: '10px', padding: '15px', marginBottom: '15px' }}>
+                    <div key={exIdx} style={{ background: 'var(--bg-secondary)', border: '1px solid #3a3a3a', borderRadius: 'var(--card-radius)', padding: '15px', marginBottom: '15px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ color: 'white', fontSize: '1.1rem' }}>{ex.exercise}</strong>
-                        <span style={{ fontSize: '0.75rem', color: '#8e8e8e', border: '1px solid #3a3a3a', padding: '2px 6px', borderRadius: '4px' }}>Info</span>
+                        <span style={{ fontSize: '0.75rem', color: '#8e8e8e', border: '1px solid #3a3a3a', padding: '2px 8px', borderRadius: 'var(--button-radius)' }}>Info</span>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-                        <span style={{ border: '1px solid rgba(88, 86, 214, 0.4)', color: '#8281d9', background: 'rgba(88, 86, 214, 0.1)', padding: '4px 8px', borderRadius: '6px', fontSize: '0.75rem' }}>{ex.muscles}</span>
-                        <span style={{ border: '1px solid rgba(255, 255, 255, 0.2)', color: '#d4d4d4', background: 'rgba(255, 255, 255, 0.05)', padding: '4px 8px', borderRadius: '6px', fontSize: '0.75rem' }}>{ex.rest} rest</span>
+                        <span style={{ border: '1px solid rgba(88, 86, 214, 0.4)', color: '#8281d9', background: 'rgba(88, 86, 214, 0.1)', padding: '4px 10px', borderRadius: 'var(--button-radius)', fontSize: '0.75rem' }}>{ex.muscles}</span>
+                        <span style={{ border: '1px solid rgba(255, 255, 255, 0.2)', color: '#d4d4d4', background: 'rgba(255, 255, 255, 0.05)', padding: '4px 10px', borderRadius: 'var(--button-radius)', fontSize: '0.75rem' }}>{ex.rest} rest</span>
                       </div>
-                      <div style={{ marginTop: '15px', border: '1px solid #3a3a3a', borderRadius: '8px', padding: '12px', background: '#262626' }}>
+                      <div style={{ marginTop: '15px', border: '1px solid #3a3a3a', borderRadius: 'var(--card-radius)', padding: '12px', background: '#262626' }}>
                         <div style={{ textAlign: 'center', color: '#8e8e8e', fontSize: '0.8rem', marginBottom: '8px' }}>Volume & RPE</div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           {ex.sets.map((s, i) => (
@@ -635,7 +635,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
 
             <button
               onClick={handleSaveProgram}
-              style={{ marginTop: 'auto', width: '100%', padding: '15px', background: '#007aff', color: 'white', border: 'none', borderRadius: '8px', fontSize: '1.1rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', cursor: 'pointer' }}
+              style={{ marginTop: 'auto', width: '100%', padding: '15px', background: '#007aff', color: 'white', border: 'none', borderRadius: 'var(--button-radius)', fontSize: '1.1rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', cursor: 'pointer' }}
             >
               <Save size={20} /> Save Program to Logbook
             </button>

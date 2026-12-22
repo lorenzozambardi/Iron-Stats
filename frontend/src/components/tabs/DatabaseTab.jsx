@@ -80,7 +80,7 @@ const DatabaseTab = React.memo(({
           gap: '8px', 
           pointerEvents: 'none' 
         }}>
-          <div className="search-pill-container" style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary)', borderRadius: '99px', border: '1px solid var(--border-color)', padding: '0 14px', flex: 1, height: '44px', pointerEvents: 'auto', boxShadow: '0 4px 10px rgba(0, 0, 0, 0.5)' }}>
+          <div className="search-pill-container" style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary)', borderRadius: 'var(--button-radius)', border: '1px solid var(--border-color)', padding: '0 14px', flex: 1, height: '44px', pointerEvents: 'auto', boxShadow: '0 4px 10px rgba(0, 0, 0, 0.5)' }}>
             <Search size={15} color="var(--text-muted)" />
             <input 
               type="text" 
@@ -93,7 +93,7 @@ const DatabaseTab = React.memo(({
           <button 
             onClick={handleOpenAddExercise} 
             aria-label="Add Exercise"
-            style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'var(--accent-primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0, boxShadow: '0 4px 12px var(--accent-primary-glow)', pointerEvents: 'auto' }}
+            style={{ width: '44px', height: '44px', borderRadius: 'var(--button-radius)', background: 'var(--accent-primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0, boxShadow: '0 4px 12px var(--accent-primary-glow)', pointerEvents: 'auto' }}
           >
             <Plus size={20} strokeWidth={2.5} />
           </button>

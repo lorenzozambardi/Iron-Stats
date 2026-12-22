@@ -38,7 +38,7 @@ export default class ErrorBoundary extends Component {
               width: '100%',
               background: '#141414',
               border: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRadius: '14px',
+              borderRadius: 'var(--card-radius)',
               padding: '24px',
               display: 'flex',
               flexDirection: 'column',
@@ -57,7 +57,7 @@ export default class ErrorBoundary extends Component {
               style={{
                 alignSelf: 'flex-start',
                 padding: '9px 16px',
-                borderRadius: '8px',
+                borderRadius: 'var(--button-radius)',
                 border: 'none',
                 background: '#6366f1',
                 color: '#ffffff',

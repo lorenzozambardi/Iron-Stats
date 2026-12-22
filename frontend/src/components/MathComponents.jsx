@@ -42,7 +42,7 @@ const MathBlock = ({ children }) => (
       background: 'var(--bg-primary)',
       border: '1px solid var(--border-color)',
       padding: '14px 16px',
-      borderRadius: '12px',
+      borderRadius: 'var(--card-radius)',
       color: 'var(--text-primary)',
       display: 'flex',
       flexDirection: 'column',

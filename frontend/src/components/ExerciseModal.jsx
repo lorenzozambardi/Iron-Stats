@@ -204,7 +204,7 @@ export const ExerciseModal = ({
                   position: 'relative',
                   width: '38px',
                   height: '22px',
-                  borderRadius: '999px',
+                  borderRadius: 'var(--button-radius)',
                   background: exerciseForm.is_isolation ? 'var(--accent-primary)' : 'rgba(255, 255, 255, 0.14)',
                   transition: 'background 0.2s ease',
                   flexShrink: 0,
@@ -247,7 +247,7 @@ export const ExerciseModal = ({
                     fontSize: '0.68rem',
                     fontWeight: 600,
                     padding: '2px 8px',
-                    borderRadius: '999px',
+                    borderRadius: 'var(--button-radius)',
                     background: 'var(--accent-primary-subtle)',
                     color: 'var(--accent-primary)',
                     border: '1px solid var(--accent-primary-glow)',
@@ -262,7 +262,7 @@ export const ExerciseModal = ({
                   background: 'var(--bg-primary)',
                   border: '1px solid var(--border-color)',
                   padding: '3px 9px',
-                  borderRadius: '999px',
+                  borderRadius: 'var(--button-radius)',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
                   Log as: <strong style={{ color: 'var(--text-primary)' }}>{formatSmBenchName(currentBenchAngle)}</strong>
@@ -422,7 +422,7 @@ export const ExerciseModal = ({
                       }}
                       style={{
                         padding: '4px 9px',
-                        borderRadius: '999px',
+                        borderRadius: 'var(--button-radius)',
                         fontSize: '0.72rem',
                         fontWeight: 600,
                         fontVariantNumeric: 'tabular-nums',
@@ -496,7 +496,7 @@ export const ExerciseModal = ({
                           contentStyle={{
                             backgroundColor: 'var(--bg-glass-active)',
                             border: '1px solid var(--border-color)',
-                            borderRadius: '8px',
+                            borderRadius: 'var(--card-radius)',
                             color: 'var(--text-primary)',
                             backdropFilter: 'blur(16px)',
                             WebkitBackdropFilter: 'blur(16px)',
@@ -804,7 +804,7 @@ export const ExerciseModal = ({
                           marginTop: '6px',
                           background: 'var(--bg-primary)',
                           border: '1px solid var(--border-color-hover)',
-                          borderRadius: '10px',
+                          borderRadius: 'var(--card-radius)',
                           overflow: 'hidden'
                         }}>
                           {scored.map(({ m }, i) => (
@@ -822,10 +822,10 @@ export const ExerciseModal = ({
                               onMouseDown={(e) => { e.preventDefault(); addMuscle(m); }}
                             >
                               <span>
-                                {i === 0 && <span style={{ fontSize: '0.65rem', color: 'var(--accent-primary)', marginRight: '6px', border: '1px solid rgba(99,102,241,0.4)', borderRadius: '4px', padding: '1px 4px' }}>Tab ↵</span>}
+                                {i === 0 && <span style={{ fontSize: '0.65rem', color: 'var(--accent-primary)', marginRight: '6px', border: '1px solid rgba(99,102,241,0.4)', borderRadius: 'var(--button-radius)', padding: '1px 6px' }}>Tab ↵</span>}
                                 {m}
                               </span>
-                              <span style={{ fontSize: '0.72rem', color: 'var(--accent-secondary)', background: 'rgba(6,182,212,0.12)', padding: '2px 7px', borderRadius: '4px' }}>{MUSCLES[m]}</span>
+                              <span style={{ fontSize: '0.72rem', color: 'var(--accent-secondary)', background: 'rgba(6,182,212,0.12)', padding: '2px 8px', borderRadius: 'var(--button-radius)' }}>{MUSCLES[m]}</span>
                             </div>
                           ))}
                         </div>

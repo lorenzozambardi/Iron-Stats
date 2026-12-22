@@ -114,7 +114,7 @@ h1, h2, h3, h4, h5, h6 {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border: 1px solid transparent;
-  border-radius: 9999px;
+  border-radius: var(--button-radius);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
   flex-wrap: nowrap;
   gap: 20px;
@@ -157,7 +157,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: 6px 12px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-color);
-  border-radius: 99px;
+  border-radius: var(--button-radius);
   color: var(--text-secondary);
 }
 
@@ -530,7 +530,7 @@ h1, h2, h3, h4, h5, h6 {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   padding: 4px;
-  border-radius: 99px;
+  border-radius: var(--button-radius);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 4px 20px rgba(0, 0, 0, 0.2);
   position: relative;
@@ -542,7 +542,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   font-size: 0.85rem;
   font-weight: 500;
-  border-radius: 99px;
+  border-radius: var(--button-radius);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -582,7 +582,7 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--border-color);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-radius: 8px;
+  border-radius: var(--card-radius);
   box-shadow: 0 10px 25px rgba(0,0,0,0.5);
   z-index: 50;
   max-height: 200px;
@@ -616,9 +616,9 @@ h1, h2, h3, h4, h5, h6 {
 .autocomplete-muscle {
   font-size: 0.75rem;
   opacity: 0.8;
-  padding: 2px 6px;
+  padding: 2px 8px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: var(--button-radius);
 }
 
 .metrics-summary-grid {
@@ -797,7 +797,7 @@ h1, h2, h3, h4, h5, h6 {
   gap: 10px;
   height: 38px;
   padding: 0 14px;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-color);
   transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -830,7 +830,7 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-secondary);
   white-space: nowrap;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-color);
 }
@@ -903,7 +903,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.7rem;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   line-height: 1.2;
 }
 
@@ -967,7 +967,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: 4px 11px;
   font-size: 0.7rem;
   line-height: 1;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: var(--accent-primary);
   color: #ffffff;
   border: none;
@@ -1029,7 +1029,7 @@ input::-webkit-list-button {
   padding: 12px 16px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
 }
 
@@ -1042,7 +1042,7 @@ input::-webkit-list-button {
   font-size: 0.8rem;
   font-weight: 500;
   padding: 6px 32px 6px 16px;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   outline: none;
   cursor: pointer;
   min-width: 140px;
@@ -1080,7 +1080,7 @@ input::-webkit-list-button {
   padding: 4px 28px 4px 10px;
   font-size: 0.75rem;
   min-width: auto;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right 8px center;
@@ -1151,7 +1151,7 @@ input::-webkit-list-button {
 
 .exercise-row-item {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   padding: 16px;
   margin-bottom: 12px;
   background: rgba(255,255,255,0.01);
@@ -1173,7 +1173,7 @@ input::-webkit-list-button {
 .set-bubble {
   background: rgba(255,255,255,0.03);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--card-radius);
   padding: 8px;
   font-size: 0.75rem;
   text-align: center;
@@ -1194,7 +1194,7 @@ input::-webkit-list-button {
   border: 1px solid rgba(244, 63, 94, 0.3);
   color: #fda4af;
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: var(--card-radius);
   margin-bottom: 12px;
   font-size: 0.85rem;
   display: flex;
@@ -1231,7 +1231,7 @@ input::-webkit-list-button {
   position: relative;
   background: rgba(0, 0, 0, 0.3);
   padding: 3px;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   border: 1px solid var(--border-color);
   width: 200px; /* Fixed width for equal parts */
 }
@@ -1243,7 +1243,7 @@ input::-webkit-list-button {
   left: 3px;
   width: calc((100% - 6px) / 2);
   background: var(--accent-primary);
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   box-shadow: 0 0 8px var(--accent-primary-glow);
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
@@ -1268,7 +1268,7 @@ input::-webkit-list-button {
   font-weight: 600;
   padding: 6px 0;
   text-align: center;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   cursor: pointer;
 }
 
@@ -1384,7 +1384,7 @@ input::-webkit-list-button {
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   font-family: var(--font-sans);
@@ -1399,7 +1399,7 @@ input::-webkit-list-button {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.06);
   font-family: var(--font-sans);
@@ -1527,7 +1527,7 @@ input::-webkit-list-button {
 .preview-week-column {
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -1687,7 +1687,7 @@ input::-webkit-list-button {
   backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   padding: 4px 10px 4px 14px;
-  border-radius: 99px;
+  border-radius: var(--button-radius);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
   flex-shrink: 0;
@@ -1743,7 +1743,7 @@ input::-webkit-list-button {
   min-width: 24px;
   min-height: 24px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
@@ -1913,7 +1913,7 @@ input::-webkit-list-button {
   background: var(--bg-glass-active);
   border: 1px solid var(--border-color);
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   width: 350px;
   max-width: 85vw;
   box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 10px 20px -5px rgba(0, 0, 0, 0.6);
@@ -2159,7 +2159,7 @@ input::-webkit-list-button {
   .mobile-burger-btn {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--button-radius);
     background: var(--bg-secondary) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 4px 10px rgba(0,0,0,0.5) !important;
@@ -2321,7 +2321,7 @@ input::-webkit-list-button {
     display: flex !important;
     background: rgba(0, 0, 0, 0.3) !important;
     padding: 2px !important;
-    border-radius: 8px !important;
+    border-radius: var(--button-radius) !important;
     border: 1px solid var(--border-color) !important;
   }
 
@@ -2330,7 +2330,7 @@ input::-webkit-list-button {
     border: none !important;
     color: var(--text-secondary) !important;
     padding: 6px 10px !important;
-    border-radius: 6px !important;
+    border-radius: var(--button-radius) !important;
     cursor: pointer !important;
     display: flex !important;
     align-items: center !important;
@@ -2346,7 +2346,7 @@ input::-webkit-list-button {
 
   .mobile-header-editor-controls .btn-save {
     padding: 6px 10px !important;
-    border-radius: 8px !important;
+    border-radius: var(--button-radius) !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -2381,7 +2381,7 @@ input::-webkit-list-button {
     background: rgba(0, 0, 0, 0.4) !important;
     border: 1px solid var(--border-color) !important;
     padding: 8px 12px !important;
-    border-radius: 99px !important;
+    border-radius: var(--button-radius) !important;
     width: calc(100% - 20px) !important;
     box-sizing: border-box !important;
   }
@@ -2408,7 +2408,7 @@ input::-webkit-list-button {
     transform: translateX(-50%) !important;
     background: var(--bg-secondary) !important; /* Dark background like in photo */
     padding: 6px !important; /* Minimal uniform padding */
-    border-radius: 99px !important; /* Pill shape */
+    border-radius: var(--button-radius) !important; /* Pill shape */
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8) !important;
     z-index: 1000 !important;
     width: max-content !important; /* Shrink to fit buttons */
@@ -2422,7 +2422,7 @@ input::-webkit-list-button {
     left: 6px;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--button-radius);
     background: var(--accent-primary);
     box-shadow: 0 4px 12px var(--accent-primary-glow);
     z-index: 1;
@@ -2436,7 +2436,7 @@ input::-webkit-list-button {
     color: #fff;
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--button-radius);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -2466,7 +2466,7 @@ input::-webkit-list-button {
     padding: 8px 12px !important;
     background: rgba(0, 0, 0, 0.2) !important;
     border: 1px solid var(--border-color) !important;
-    border-radius: 99px !important;
+    border-radius: var(--button-radius) !important;
     width: calc(100% - 20px) !important;
     box-sizing: border-box !important;
   }
@@ -2523,7 +2523,7 @@ input::-webkit-list-button {
     width: auto !important;
     padding: 6px 10px 6px 10px !important;
     font-size: 0.75rem !important;
-    border-radius: 100px !important;
+    border-radius: var(--button-radius) !important;
     background-color: var(--bg-secondary) !important;
   }
   
@@ -2606,7 +2606,7 @@ input::-webkit-list-button {
   .preview-week-column {
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--card-radius);
     padding: 8px 10px;
     display: flex;
     flex-direction: column;
@@ -2688,7 +2688,7 @@ input::-webkit-list-button {
     line-height: 1 !important;
     padding: 0 9px !important;
     font-size: 0.65rem !important;
-    border-radius: 999px !important;
+    border-radius: var(--button-radius) !important;
   }
 
   /* Prevent Horizontal Scrolling globally on mobile */
@@ -2814,8 +2814,8 @@ input::-webkit-list-button {
 }
 
 .storage-status-path {
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 7px 12px;
+  border-radius: var(--button-radius);
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
@@ -2872,7 +2872,7 @@ input::-webkit-list-button {
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-color);
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -2894,7 +2894,7 @@ input::-webkit-list-button {
   color: var(--color-fatigue);
   padding: 6px 10px;
   background: rgba(244, 63, 94, 0.08);
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   border: 1px solid rgba(244, 63, 94, 0.2);
   display: flex;
   align-items: center;
@@ -3009,7 +3009,7 @@ input::-webkit-list-button {
   background: var(--bg-secondary); /* solid dark */
   border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 4px;
-  border-radius: 99px; /* Pill */
+  border-radius: var(--button-radius); /* Pill */
   gap: 2px;
   width: max-content;
   box-shadow: 0 4px 10px rgba(0,0,0,0.5);
@@ -3023,7 +3023,7 @@ input::-webkit-list-button {
   left: 4px; /* matches padding */
   width: 36px; /* match button width */
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   background: var(--accent-primary);
   box-shadow: 0 4px 12px var(--accent-primary-glow);
   z-index: 1;
@@ -3053,7 +3053,7 @@ input::-webkit-list-button {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3086,7 +3086,7 @@ input::-webkit-list-button {
 .btn-save-circle {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3116,7 +3116,7 @@ input::-webkit-list-button {
   display: flex;
   position: relative;
   background: rgba(0, 0, 0, 0.4);
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   padding: 3px;
   border: 1px solid var(--border-color);
 }
@@ -3127,7 +3127,7 @@ input::-webkit-list-button {
   left: 3px;
   width: calc((100% - 6px) / 2);
   background: var(--accent-primary);
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   box-shadow: 0 0 8px var(--accent-primary-glow);
   transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
   z-index: 1;
@@ -3149,7 +3149,7 @@ input::-webkit-list-button {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   text-align: center;
 }
 .settings-pill-btn.active {
@@ -3255,8 +3255,8 @@ input::-webkit-list-button {
   align-items: center;
   gap: 6px;
   background: rgba(0,0,0,0.2);
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: var(--button-radius);
 }
 
 .rest-icon {
@@ -3293,7 +3293,7 @@ input::-webkit-list-button {
   gap: 12px;
   background: rgba(0,0,0,0.15);
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--button-radius);
 }
 
 .set-idx {
@@ -3321,7 +3321,7 @@ input::-webkit-list-button {
   color: var(--text-muted);
   cursor: pointer;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--button-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3373,7 +3373,7 @@ input::-webkit-list-button {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: 100px;
+  border-radius: var(--button-radius);
   border: none;
   cursor: pointer;
   font-size: 0.85rem;
@@ -3410,7 +3410,7 @@ input::-webkit-list-button {
   background: rgba(255,255,255,0.03);
   border: 1px dashed var(--border-color);
   color: var(--text-muted);
-  border-radius: 8px;
+  border-radius: var(--button-radius);
   cursor: pointer;
   font-size: 0.8rem;
   transition: all 0.2s;
@@ -3491,7 +3491,7 @@ input::-webkit-list-button {
     margin-bottom: 18px;
     padding: 0;
     border: none;
-    border-radius: 12px;
+    border-radius: var(--button-radius);
     background: transparent;
     cursor: pointer;
     position: relative;
@@ -3537,7 +3537,7 @@ input::-webkit-list-button {
     width: 48px;
     height: 48px;
     padding: 0;
-    border-radius: 12px;
+    border-radius: var(--button-radius);
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-secondary);
@@ -3601,7 +3601,7 @@ input::-webkit-list-button {
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    border-radius: 14px;
+    border-radius: var(--card-radius);
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-color);
   }
@@ -3663,7 +3663,7 @@ input::-webkit-list-button {
   .desktop-sidebar-add-btn {
     width: 22px;
     height: 22px;
-    border-radius: 50%;
+    border-radius: var(--button-radius);
     border: 1px solid var(--border-color);
     background: rgba(255, 255, 255, 0.05);
     color: var(--text-primary);
@@ -3710,7 +3710,7 @@ input::-webkit-list-button {
     overflow-y: auto;
     background: var(--bg-secondary, #121212);
     border: 1px solid var(--border-color-hover);
-    border-radius: 20px;
+    border-radius: var(--card-radius);
     padding: 18px;
     z-index: 2500;
     box-shadow: 0 20px 54px rgba(0, 0, 0, 0.75);
@@ -3747,7 +3747,7 @@ input::-webkit-list-button {
     background: var(--bg-secondary, #141414);
     color: var(--text-primary);
     border: 1px solid var(--border-color-hover);
-    border-radius: 10px;
+    border-radius: var(--card-radius);
     padding: 6px 11px;
     font-family: var(--font-sans);
     font-size: 0.82rem;
@@ -3846,7 +3846,7 @@ input::-webkit-list-button {
 .settings-group-card {
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
+  border-radius: var(--card-radius);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
@@ -3914,7 +3914,7 @@ input::-webkit-list-button {
 .settings-icon-btn {
   width: 28px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   border: none;
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
@@ -4028,7 +4028,7 @@ input::-webkit-list-button {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   border: none;
   background: var(--accent-primary);
   color: #ffffff;
@@ -4065,7 +4065,7 @@ input::-webkit-list-button {
 .settings-storage-input {
   width: 145px;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #ffffff;
@@ -4101,7 +4101,7 @@ input::-webkit-list-button {
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
@@ -4119,7 +4119,7 @@ input::-webkit-list-button {
 
 /* Segmented Control */
 .settings-pill-toggle.settings-segmented {
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 2px;
@@ -4130,7 +4130,7 @@ input::-webkit-list-button {
   bottom: 2px;
   left: 2px;
   width: calc((100% - 4px) / 2);
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   box-shadow: none;
   background: rgba(255, 255, 255, 0.14);
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -4138,7 +4138,7 @@ input::-webkit-list-button {
 }
 
 .settings-pill-toggle.settings-segmented .settings-pill-btn {
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   padding: 6px 12px;
   font-size: 0.82rem;
   font-weight: 500;
@@ -4223,7 +4223,7 @@ input::-webkit-list-button {
 .settings-swatch-btn {
   width: 26px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: var(--button-radius);
   border: 1.5px solid transparent;
   cursor: pointer;
   display: flex;
@@ -4264,7 +4264,7 @@ input::-webkit-list-button {
   align-items: center;
   gap: 5px;
   padding: 4px 10px 4px 6px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
@@ -4334,7 +4334,7 @@ input::-webkit-list-button {
 .profile-preview-icon {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--button-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4351,7 +4351,7 @@ input::-webkit-list-button {
   font-weight: 600;
   color: var(--text-secondary);
   padding: 4px 10px;
-  border-radius: 99px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-color);
   white-space: nowrap;
@@ -4469,8 +4469,8 @@ input::-webkit-list-button {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  padding: 6px 12px;
+  border-radius: var(--button-radius);
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-color);
   font-size: 0.76rem;
@@ -4504,7 +4504,7 @@ input::-webkit-list-button {
 .profile-derived-box {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -4565,7 +4565,7 @@ input::-webkit-list-button {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid color-mix(in srgb, var(--accent-primary) 50%, rgba(255, 255, 255, 0.14));
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   padding: 10px 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   display: flex;
@@ -4636,7 +4636,7 @@ input::-webkit-list-button {
 .app-update-dismiss-btn {
   width: 26px;
   height: 26px;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   border: none;
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.75);
@@ -4726,7 +4726,7 @@ input::-webkit-list-button {
 .settings-update-notes {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--card-radius);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.07);
   font-family: var(--font-sans);
