@@ -42,8 +42,8 @@
   --editor-color-rest: var(--accent-secondary);
   --editor-color-weight: var(--text-primary);
   --editor-color-reps: var(--text-primary);
-  --editor-color-partial: var(--color-volume);
-  --editor-color-assisted: var(--accent-secondary);
+  --editor-color-partial: var(--text-primary);
+  --editor-color-assisted: var(--text-primary);
   --editor-color-rpe: var(--color-effective-tut);
   --editor-color-dropset: var(--color-fatigue);
 
