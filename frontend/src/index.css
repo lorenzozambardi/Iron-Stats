@@ -36,21 +36,23 @@
   --editor-size-heading: 1.25em;
   --editor-color-session: #ffffff;
   --editor-color-text: #f4f4f5;
-  --editor-color-exercise-name: #f4f4f5;
-  --editor-color-exercise-meta: #d4d4d8;
-  --editor-color-rest: var(--color-effective-weighted-tonnage);
+  --editor-color-exercise-name: #a5b4fc; /* Indigo 300 */
+  --editor-color-rest: #22d3ee; /* Cyan 400 */
+  --editor-color-tempo: #d8b4fe; /* Purple 300 */
+  --editor-color-exercise-meta: #a1a1aa; /* Zinc 400 */
+  --editor-color-weight: #6ee7b7; /* Emerald 300 */
+  --editor-color-reps: #f4f4f5; /* White */
+  --editor-color-rpe: #fde68a; /* Amber 200 */
+  --editor-color-intensity: #fda4af; /* Rose 300 */
+  --editor-color-partial: var(--editor-color-intensity);
+  --editor-color-assisted: var(--editor-color-intensity);
+  --editor-color-dropset: var(--editor-color-intensity);
   --editor-color-dates-header: #8b919c;
   --editor-color-date: #727782;
   --editor-color-secondary: #a1a1aa;
   --editor-color-muted: #727782;
   --editor-color-delimiter: #636975;
   --editor-color-comment: #7c8798;
-  --editor-color-weight: #fafafa;
-  --editor-color-reps: #e4e4e7;
-  --editor-color-partial: #e4e4e7;
-  --editor-color-assisted: #e4e4e7;
-  --editor-color-rpe: #e4e4e7;
-  --editor-color-dropset: var(--color-local-fatigue);
 
 
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -498,6 +500,12 @@ h1, h2, h3, h4, h5, h6 {
 .foldable-editor-root .cm-log-exercise-rest {
   font-weight: 700;
   color: var(--editor-color-rest);
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-exercise-tempo {
+  font-weight: 700;
+  color: var(--editor-color-tempo);
   font-variant-numeric: tabular-nums;
 }
 

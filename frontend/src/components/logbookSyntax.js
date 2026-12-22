@@ -18,6 +18,7 @@ export const LOGBOOK_SYNTAX_CLASSES = Object.freeze({
   exerciseLine: 'cm-log-exercise',
   exerciseName: 'cm-log-exercise-name',
   exerciseRest: 'cm-log-exercise-rest',
+  exerciseTempo: 'cm-log-exercise-tempo',
   exerciseMeta: 'cm-log-exercise-meta',
   separator: 'cm-log-sep',
   setLine: 'cm-log-set',
@@ -38,6 +39,7 @@ const RULE_RE = /^(?:[-*_]\s*){3,}$/;
 const LIST_ITEM_RE = /^[-*+]\s+/;
 const METADATA_KV_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 _-]{1,32}:\s+/;
 const REST_SEGMENT_RE = /^\s*(?:(\d+)'\s*)?(?:(\d+)")?\s*$/;
+const TEMPO_RE = /\b(\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?)\b/g;
 const INLINE_COMMENT_RE = /\s(--.*)$/;
 const OLD_PREFIX_RE = /^old(?=\s)/i;
 const LOAD_NUMBER_RE = /-?\d+(?:\.\d+)?/g;
@@ -92,6 +94,21 @@ const splitWithOffsets = (text, from, to, delimiter) => {
   return segments;
 };
 
+const tokenizeExerciseMeta = (tokens, text, from, to) => {
+  const slice = text.slice(from, to);
+  let cursor = from;
+  TEMPO_RE.lastIndex = 0;
+  let m;
+  while ((m = TEMPO_RE.exec(slice)) !== null) {
+    const matchStart = from + m.index;
+    const matchEnd = matchStart + m[0].length;
+    pushTrimmedToken(tokens, text, cursor, matchStart, LOGBOOK_SYNTAX_CLASSES.exerciseMeta);
+    tokens.push({ from: matchStart, to: matchEnd, className: LOGBOOK_SYNTAX_CLASSES.exerciseTempo });
+    cursor = matchEnd;
+  }
+  pushTrimmedToken(tokens, text, cursor, to, LOGBOOK_SYNTAX_CLASSES.exerciseMeta);
+};
+
 /**
  * Tokenizes an exercise header line:
  * e.g. `Cable Cupping | 1'30" | 1-1-2-0, unilat. DX prima, RIR 2-3`
@@ -125,10 +142,13 @@ export function tokenizeExerciseLine(text) {
     if (i > 0) {
       tokens.push({ from: seg.from - 1, to: seg.from, className: LOGBOOK_SYNTAX_CLASSES.separator });
     }
-    let className = LOGBOOK_SYNTAX_CLASSES.exerciseMeta;
-    if (i === 0) className = LOGBOOK_SYNTAX_CLASSES.exerciseName;
-    else if (i === restPartIdx) className = LOGBOOK_SYNTAX_CLASSES.exerciseRest;
-    pushTrimmedToken(tokens, text, seg.from, seg.to, className);
+    if (i === 0) {
+      pushTrimmedToken(tokens, text, seg.from, seg.to, LOGBOOK_SYNTAX_CLASSES.exerciseName);
+    } else if (i === restPartIdx) {
+      pushTrimmedToken(tokens, text, seg.from, seg.to, LOGBOOK_SYNTAX_CLASSES.exerciseRest);
+    } else {
+      tokenizeExerciseMeta(tokens, text, seg.from, seg.to);
+    }
   }
 
   if (commentStart !== -1) {

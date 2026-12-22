@@ -99,7 +99,7 @@ describe('logbookSyntax', () => {
   });
 
   describe('tokenizeExerciseLine', () => {
-    it('highlights exercise name, gray pipe separators, secondary rest time, and meta', () => {
+    it('highlights exercise name, gray pipe separators, secondary rest time, tempo, and meta', () => {
       const line = 'Cable Cupping | 1\'30" | 1-1-2-0, unilat. DX prima, RIR 2-3 ';
       const tokens = tokenizeExerciseLine(line);
       assertOrderedNonOverlapping(line, tokens);
@@ -109,7 +109,8 @@ describe('logbookSyntax', () => {
         { text: '|', className: C.separator },
         { text: '1\'30"', className: C.exerciseRest },
         { text: '|', className: C.separator },
-        { text: '1-1-2-0, unilat. DX prima, RIR 2-3', className: C.exerciseMeta },
+        { text: '1-1-2-0', className: C.exerciseTempo },
+        { text: ', unilat. DX prima, RIR 2-3', className: C.exerciseMeta },
       ]);
     });
 
