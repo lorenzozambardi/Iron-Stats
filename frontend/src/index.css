@@ -507,7 +507,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .foldable-editor-root .cm-log-exercise-meta {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--editor-color-exercise-meta);
 }
 
