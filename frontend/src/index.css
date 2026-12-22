@@ -31,33 +31,33 @@
   --color-fatigue: #f43f5e; /* Rose 500 */
   --color-local-fatigue: #fb7185; /* Rose 400 */
 
-  /* Warm editorial palette (candlelight / ember / terracotta / parchment) */
-  --warm-ivory: #fbf1c7;
-  --warm-cream: #ebdbb2;
-  --warm-gold: #f5bd5c;
-  --warm-ochre: #cbb26a;
-  --warm-ember: #f08a35;
-  --warm-terracotta: #e07a5f;
-  --warm-brick: #d6513e;
-  --warm-brass: #b59f4c;
-  --warm-taupe: #a89984;
-  --warm-umber: #928374;
-  --warm-stone: #8c7d6b;
-  --warm-ash: #6e6257;
+  /* Warm editorial palette (espresso / honey / copper / parchment) */
+  --warm-ivory: #f7f0e4;
+  --warm-linen: #f2e8d9;
+  --warm-paper: #ece4d9;
+  --warm-honey: #e8bc84;
+  --warm-sand: #c9ae85;
+  --warm-copper: #cf8f63;
+  --warm-clay: #c97863;
+  --warm-bronze: #a88f79;
+  --warm-taupe: #968778;
+  --warm-umber: #87796b;
+  --warm-stone: #7c7064;
+  --warm-ash: #6b6055;
 
   /* Editor typography & syntax tokens */
   --editor-size-session: 1.5em;
   --editor-size-heading: 1.25em;
   --editor-color-session: var(--warm-ivory);
-  --editor-color-text: var(--warm-cream);
-  --editor-color-exercise-name: var(--warm-gold);
-  --editor-color-rest: var(--warm-terracotta);
-  --editor-color-tempo: var(--warm-brass);
+  --editor-color-text: var(--warm-paper);
+  --editor-color-exercise-name: var(--warm-linen);
+  --editor-color-rest: var(--warm-copper);
+  --editor-color-tempo: var(--warm-bronze);
   --editor-color-exercise-meta: var(--warm-taupe);
-  --editor-color-weight: var(--warm-ember);
-  --editor-color-reps: var(--warm-cream);
-  --editor-color-rpe: var(--warm-ochre);
-  --editor-color-intensity: var(--warm-brick);
+  --editor-color-weight: var(--warm-honey);
+  --editor-color-reps: var(--warm-paper);
+  --editor-color-rpe: var(--warm-sand);
+  --editor-color-intensity: var(--warm-clay);
   --editor-color-partial: var(--editor-color-intensity);
   --editor-color-assisted: var(--editor-color-intensity);
   --editor-color-dropset: var(--editor-color-intensity);
