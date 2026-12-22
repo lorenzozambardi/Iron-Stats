@@ -2472,12 +2472,19 @@ input::-webkit-list-button {
   }
 
   /* Scale down Dashboard elements */
+  #view-dashboard > .main-content-card {
+    --card-radius: 22px;
+  }
+  #view-dashboard > .main-content-card > .glass-card-body {
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+  }
   .profile-preview-card {
-    margin-bottom: 8px !important;
+    margin-bottom: 5px !important;
   }
   .metrics-summary-grid {
-    gap: 8px !important;
-    margin-bottom: 8px !important;
+    gap: 5px !important;
+    margin-bottom: 5px !important;
   }
   .db-tab-workspace {
     gap: 8px !important;
@@ -2502,13 +2509,13 @@ input::-webkit-list-button {
     padding-top: 6px !important;
   }
   .analytics-grid {
-    gap: 8px !important;
-    margin-bottom: 8px !important;
+    gap: 5px !important;
+    margin-bottom: 5px !important;
   }
   .metric-summary-card {
     padding: 10px 12px !important;
     min-width: 130px !important; 
-    flex: 1 1 calc(50% - 8px) !important;
+    flex: 1 1 calc(50% - 2.5px) !important;
   }
   .metric-value {
     font-size: 1.3rem !important;

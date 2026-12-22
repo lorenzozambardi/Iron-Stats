@@ -1111,7 +1111,7 @@ const DashboardTab = ({
                   <div style={{
                     height: !isMobile ? 'auto' : (isFilterPanelOpen ? `${filterHeight}px` : '0px'),
                     opacity: isFilterPanelOpen ? 1 : 0,
-                    marginBottom: isFilterPanelOpen ? (isMobile ? '8px' : '16px') : '0px',
+                    marginBottom: isFilterPanelOpen ? (isMobile ? '5px' : '16px') : '0px',
                     overflow: 'hidden',
                     borderRadius: 'var(--card-radius)',
                     willChange: 'height, opacity',
@@ -1304,7 +1304,7 @@ const DashboardTab = ({
                   {/* ── Summary Cards ── */}
                   {compareMode && compareProgram && !compareLoading ? (
                     <>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? '8px' : '16px', marginBottom: isMobile ? '8px' : '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? '5px' : '16px', marginBottom: isMobile ? '5px' : '12px' }}>
                         <div style={{
                           padding: '8px 14px',
                           background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)',
