@@ -1111,18 +1111,23 @@ const DashboardTab = ({
                   <div style={{
                     height: !isMobile ? 'auto' : (isFilterPanelOpen ? `${filterHeight}px` : '0px'),
                     opacity: isFilterPanelOpen ? 1 : 0,
-                    marginBottom: isFilterPanelOpen ? (isMobile ? '5px' : '16px') : '0px',
+                    marginBottom: isFilterPanelOpen ? (isMobile ? '12px' : '16px') : '0px',
                     overflow: 'hidden',
-                    borderRadius: 'var(--card-radius)',
+                    borderRadius: isMobile ? '0' : 'var(--card-radius)',
                     willChange: 'height, opacity',
                     transition: 'height 350ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease, margin-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1)',
                     pointerEvents: isFilterPanelOpen ? 'auto' : 'none',
                   }}>
                   <div ref={filterContentRef} style={{
                     display: 'flex', flexDirection: 'column', gap: '12px',
-                    padding: isMobile ? '12px' : '14px 16px',
-                    background: 'var(--bg-secondary)', border: isMobile ? 'none' : '1px solid var(--border-color)',
-                    borderRadius: 'var(--card-radius)', boxShadow: 'var(--card-shadow)'
+                    padding: isMobile ? '4px 0 16px 0' : '14px 16px',
+                    background: isMobile ? 'transparent' : 'var(--bg-secondary)',
+                    borderTop: isMobile ? 'none' : '1px solid var(--border-color)',
+                    borderRight: isMobile ? 'none' : '1px solid var(--border-color)',
+                    borderLeft: isMobile ? 'none' : '1px solid var(--border-color)',
+                    borderBottom: isMobile ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid var(--border-color)',
+                    borderRadius: isMobile ? '0' : 'var(--card-radius)',
+                    boxShadow: isMobile ? 'none' : 'var(--card-shadow)'
                   }}>
 
                     {/* Top row (Desktop only): Compare toggle + program picker + clear */}
@@ -1175,7 +1180,7 @@ const DashboardTab = ({
                       // Compare mode: two columns, one per program
                       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>
                         {/* Program A filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', borderRadius: 'var(--card-radius)' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: isMobile ? 'none' : '1px solid var(--accent-primary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${currentProgram} (Selection A)` : currentProgram}
@@ -1200,7 +1205,7 @@ const DashboardTab = ({
                         </div>
 
                         {/* Program B filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', borderRadius: 'var(--card-radius)' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: isMobile ? 'none' : '1px solid var(--accent-secondary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${compareProgram} (Selection B)` : compareProgram}

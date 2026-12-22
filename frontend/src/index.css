@@ -2471,25 +2471,30 @@ input::-webkit-list-button {
     box-sizing: border-box !important;
   }
 
-  /* Scale down Dashboard elements */
-  #view-dashboard > .main-content-card {
-    --card-radius: 22px;
+  /* Cardless mobile Dashboard layout */
+  #view-dashboard > .main-content-card > .glass-card-body {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
   }
   #view-dashboard > .main-content-card .profile-preview-card,
   #view-dashboard > .main-content-card .metric-summary-card,
   #view-dashboard > .main-content-card .chart-container {
+    background: transparent !important;
     border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
-  #view-dashboard > .main-content-card > .glass-card-body {
-    padding-left: 5px !important;
-    padding-right: 5px !important;
+  #view-dashboard > .main-content-card .profile-preview-card {
+    padding: 4px 0 16px 0 !important;
+    margin-bottom: 4px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   }
-  .profile-preview-card {
-    margin-bottom: 5px !important;
-  }
-  .metrics-summary-grid {
-    gap: 5px !important;
-    margin-bottom: 5px !important;
+  #view-dashboard > .main-content-card .metrics-summary-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 20px !important;
+    row-gap: 0 !important;
+    margin-bottom: 4px !important;
   }
   .db-tab-workspace {
     gap: 8px !important;
@@ -2514,13 +2519,23 @@ input::-webkit-list-button {
     padding-top: 6px !important;
   }
   .analytics-grid {
-    gap: 5px !important;
-    margin-bottom: 5px !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
   }
   .metric-summary-card {
     padding: 10px 12px !important;
-    min-width: 130px !important; 
-    flex: 1 1 calc(50% - 2.5px) !important;
+    min-width: 130px !important;
+    flex: 1 1 calc(50% - 8px) !important;
+  }
+  #view-dashboard > .main-content-card .analytics-grid {
+    gap: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  #view-dashboard > .main-content-card .metric-summary-card {
+    padding: 14px 0 !important;
+    min-width: 0 !important;
+    flex: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   }
   .metric-value {
     font-size: 1.3rem !important;
@@ -2547,6 +2562,13 @@ input::-webkit-list-button {
     width: 100% !important;
     margin: 0 !important;
     box-sizing: border-box !important;
+  }
+  #view-dashboard > .main-content-card .chart-container {
+    padding: 16px 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+  #view-dashboard > .main-content-card .chart-container:last-child {
+    border-bottom: none !important;
   }
   .chart-title {
     font-size: 0.82rem !important;
