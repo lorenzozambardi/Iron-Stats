@@ -104,6 +104,13 @@ const buildTimeSeries = (rows, metricKey) => {
   }));
 };
 
+const renderMetricAmount = (num, unit, tightUnit = false) => (
+  <>
+    {num}
+    {unit && <span className={`metric-unit${tightUnit ? ' tight' : ''}`}>{unit}</span>}
+  </>
+);
+
 const CARD_MODE_LABELS = {
   total: { short: 'TOT.', full: 'Total' },
   effective: { short: 'EFF.', full: 'Effective' },
@@ -118,36 +125,16 @@ const CardModeToggle = React.memo(({ cardId, mode, modes = ['total', 'effective'
   return (
     <button
       type="button"
+      className="metric-toggle-btn"
       onClick={(e) => {
         e.stopPropagation();
         onToggle(cardId, nextMode);
       }}
       aria-label={`Switch to ${nextLabel.full}`}
       title={`Switch to ${nextLabel.full}`}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '5px',
-        padding: '0 8px',
-        height: '24px',
-        margin: '-3px -4px -3px 0',
-        borderRadius: 'var(--button-radius)',
-        border: '1px solid var(--border-color)',
-        background: 'var(--bg-secondary)',
-        boxShadow: 'var(--card-shadow)',
-        color: '#ffffff',
-        fontSize: '0.62rem',
-        fontWeight: 500,
-        letterSpacing: '0.03em',
-        lineHeight: 1,
-        cursor: 'pointer',
-        flexShrink: 0,
-        transition: 'background 0.15s ease, border-color 0.15s ease',
-      }}
     >
-      <span style={{ transform: 'translateY(0.5px)' }}>{curLabel.short}</span>
-      <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
+      <span>{curLabel.short}</span>
+      <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7, flexShrink: 0 }}>
         <path d="M11 2l3 3-3 3" />
         <path d="M14 5H3" />
         <path d="M5 14l-3-3 3-3" />
@@ -219,13 +206,13 @@ const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles
         ticks={[0, 0.25, 0.5, 0.75, 1]}
         axisLine={false}
         tickLine={false}
-        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10, fontVariantNumeric: 'tabular-nums' }}
         tickFormatter={(val) => `${Math.round(val * 100)}%`}
       />
       <YAxis
         axisLine={false}
         tickLine={false}
-        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10, fontVariantNumeric: 'tabular-nums' }}
         width={42}
       />
       {!isMobile && (
@@ -270,15 +257,15 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
     <div className="chart-container" style={{ gridColumn: '1 / -1' }}>
       <div
         className="chart-header"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+        style={{ cursor: 'pointer' }}
         onClick={onOpenDetails}
       >
-        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#fff', transition: 'color 0.2s' }}>
+        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           Tension Profiles
         </span>
         {isMobile && cumulativeCurveData.length > 0 && (
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-            ROM <strong style={{ color: '#fff', fontWeight: 600 }}>{tensionSliderPos}%</strong>
+          <span className="tension-rom-readout">
+            ROM <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{tensionSliderPos}%</strong>
           </span>
         )}
       </div>
@@ -312,8 +299,8 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
       </div>
       {cumulativeCurveData.length > 0 && (
         isMobile ? (
-          <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 18px' }}>
+          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div className="tension-legend-grid">
               {topMuscles.map((m, idx) => {
                 const color = TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length];
                 const resolution = cumulativeCurveData.length - 1;
@@ -321,25 +308,12 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
                 const closestPt = cumulativeCurveData[Math.min(closestIdx, resolution)];
                 const val = closestPt ? (closestPt[m.name] ?? 0) : 0;
                 return (
-                  <div
-                    key={m.name}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      minWidth: 0,
-                    }}
-                  >
+                  <div key={m.name} className="tension-legend-item">
                     <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
                       <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color, flexShrink: 0 }} />
-                      <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {m.name}
-                      </span>
+                      <span className="tension-legend-name">{m.name}</span>
                     </span>
-                    <span style={{ fontSize: '0.76rem', color: '#ffffff', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                      {val.toFixed(1)}
-                    </span>
+                    <span className="tension-legend-value">{val.toFixed(1)}</span>
                   </div>
                 );
               })}
@@ -347,10 +321,10 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
             <TensionRomSlider value={tensionSliderPos} onChange={setTensionSliderPos} />
           </div>
         ) : (
-          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '14px', justifyContent: 'center' }}>
+          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', justifyContent: 'center' }}>
             {topMuscles.map((m, idx) => (
-              <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length] }} />
+              <span key={m.name} className="tension-legend-inline">
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length], flexShrink: 0 }} />
                 {m.name}
               </span>
             ))}
@@ -1054,7 +1028,7 @@ const DashboardTab = ({
               <button
                 id="dash-compare-toggle"
                 className={`btn ${compareMode ? 'btn-secondary' : ''}`}
-                style={{ padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem', lineHeight: 1, borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => {
                   if (compareMode) {
                     disableCompareMode();
@@ -1071,7 +1045,7 @@ const DashboardTab = ({
                   <select
                     id="dash-compare-program"
                     className="select-control"
-                    style={{ fontSize: '0.75rem', padding: '5px 10px', flexShrink: 0 }}
+                    style={{ height: '32px', fontSize: '0.75rem', lineHeight: 1, padding: '0 10px', flexShrink: 0 }}
                     value={compareProgram}
                     onChange={e => {
                       const val = e.target.value;
@@ -1092,7 +1066,7 @@ const DashboardTab = ({
               <button
                 id="mobile-filters-toggle"
                 className={`btn ${mobileFiltersOpen || hasAnyFilter ? 'btn-secondary' : ''}`}
-                style={{ marginLeft: 'auto', padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ marginLeft: 'auto', height: '32px', padding: '0 12px', fontSize: '0.75rem', lineHeight: 1, borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => setMobileFiltersOpen(prev => !prev)}
               >
                 {mobileFilterSummary}
@@ -1111,23 +1085,18 @@ const DashboardTab = ({
                   <div style={{
                     height: !isMobile ? 'auto' : (isFilterPanelOpen ? `${filterHeight}px` : '0px'),
                     opacity: isFilterPanelOpen ? 1 : 0,
-                    marginBottom: isFilterPanelOpen ? (isMobile ? '12px' : '16px') : '0px',
+                    marginBottom: isFilterPanelOpen ? (isMobile ? '5px' : '16px') : '0px',
                     overflow: 'hidden',
-                    borderRadius: isMobile ? '0' : 'var(--card-radius)',
+                    borderRadius: 'var(--card-radius)',
                     willChange: 'height, opacity',
                     transition: 'height 350ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease, margin-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1)',
                     pointerEvents: isFilterPanelOpen ? 'auto' : 'none',
                   }}>
                   <div ref={filterContentRef} style={{
                     display: 'flex', flexDirection: 'column', gap: '12px',
-                    padding: isMobile ? '4px 0 16px 0' : '14px 16px',
-                    background: isMobile ? 'transparent' : 'var(--bg-secondary)',
-                    borderTop: isMobile ? 'none' : '1px solid var(--border-color)',
-                    borderRight: isMobile ? 'none' : '1px solid var(--border-color)',
-                    borderLeft: isMobile ? 'none' : '1px solid var(--border-color)',
-                    borderBottom: isMobile ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid var(--border-color)',
-                    borderRadius: isMobile ? '0' : 'var(--card-radius)',
-                    boxShadow: isMobile ? 'none' : 'var(--card-shadow)'
+                    padding: isMobile ? '12px' : '14px 16px',
+                    background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--card-radius)', boxShadow: 'var(--card-shadow)'
                   }}>
 
                     {/* Top row (Desktop only): Compare toggle + program picker + clear */}
@@ -1180,7 +1149,7 @@ const DashboardTab = ({
                       // Compare mode: two columns, one per program
                       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>
                         {/* Program A filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: isMobile ? 'none' : '1px solid var(--accent-primary-glow)', borderRadius: 'var(--card-radius)' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${currentProgram} (Selection A)` : currentProgram}
@@ -1205,7 +1174,7 @@ const DashboardTab = ({
                         </div>
 
                         {/* Program B filters */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: isMobile ? 'none' : '1px solid var(--accent-secondary-glow)', borderRadius: 'var(--card-radius)' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 12px', background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', borderRadius: 'var(--card-radius)' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', display: 'inline-block' }} />
                             {currentProgram === compareProgram ? `${compareProgram} (Selection B)` : compareProgram}
@@ -1310,31 +1279,21 @@ const DashboardTab = ({
                   {compareMode && compareProgram && !compareLoading ? (
                     <>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? '5px' : '16px', marginBottom: isMobile ? '5px' : '12px' }}>
-                        <div style={{
-                          padding: '8px 14px',
-                          background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)',
-                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
-                          color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
-                        }}>
+                        <div className="dash-compare-badge" style={{ background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', color: 'var(--accent-primary)' }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', flexShrink: 0 }} />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {currentProgram === compareProgram ? `${currentProgram} (A)` : currentProgram}
                           </span>
-                          <span style={{ marginLeft: 'auto', fontSize: '0.72rem', opacity: 0.85, flexShrink: 0 }}>
+                          <span className="dash-compare-week">
                             {lastFullWeekA !== null ? `m${lastFullWeekA}` : '—'}
                           </span>
                         </div>
-                        <div style={{
-                          padding: '8px 14px',
-                          background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)',
-                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
-                          color: 'var(--accent-secondary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
-                        }}>
+                        <div className="dash-compare-badge" style={{ background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', color: 'var(--accent-secondary)' }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {currentProgram === compareProgram ? `${compareProgram} (B)` : compareProgram}
                           </span>
-                          <span style={{ marginLeft: 'auto', fontSize: '0.72rem', opacity: 0.85, flexShrink: 0 }}>
+                          <span className="dash-compare-week">
                             {lastFullWeekB !== null ? `m${lastFullWeekB}` : '—'}
                           </span>
                         </div>
@@ -1343,45 +1302,52 @@ const DashboardTab = ({
                         {[
                           {
                             id: 'reps',
+                            unit: 'reps',
                             variants: {
-                              total: ['Reps', 'volume', 'Volume', `${totalVolume.toLocaleString()} reps`, `${compareTotalVolume.toLocaleString()} reps`, delta(compareTotalVolume, totalVolume)],
-                              effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', `${totalEffectiveReps.toLocaleString()} reps`, `${compareTotalEffReps.toLocaleString()} reps`, delta(compareTotalEffReps, totalEffectiveReps)],
+                              total: ['Reps', 'volume', 'Volume', totalVolume.toLocaleString(), compareTotalVolume.toLocaleString(), delta(compareTotalVolume, totalVolume)],
+                              effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', totalEffectiveReps.toLocaleString(), compareTotalEffReps.toLocaleString(), delta(compareTotalEffReps, totalEffectiveReps)],
                             },
                           },
                           {
                             id: 'tonnage',
+                            unit: 'kg',
                             variants: {
-                              total: ['Tonnage', 'tonnage', 'Tonnage', `${totalTonnage.toLocaleString()} kg`, `${compareTotalTonnage.toLocaleString()} kg`, delta(compareTotalTonnage, totalTonnage)],
-                              effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', `${totalEffectiveTonnage.toLocaleString()} kg`, `${compareTotalEffectiveTonnage.toLocaleString()} kg`, delta(compareTotalEffectiveTonnage, totalEffectiveTonnage)],
+                              total: ['Tonnage', 'tonnage', 'Tonnage', totalTonnage.toLocaleString(), compareTotalTonnage.toLocaleString(), delta(compareTotalTonnage, totalTonnage)],
+                              effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', totalEffectiveTonnage.toLocaleString(), compareTotalEffectiveTonnage.toLocaleString(), delta(compareTotalEffectiveTonnage, totalEffectiveTonnage)],
                             },
                           },
                           {
                             id: 'weightedTonnage',
+                            unit: 'kg',
                             variants: {
-                              total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', `${totalWeightedTonnage.toLocaleString()} kg`, `${compareTotalWeightedTonnage.toLocaleString()} kg`, delta(compareTotalWeightedTonnage, totalWeightedTonnage)],
-                              effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', `${totalEffectiveWeightedTonnage.toLocaleString()} kg`, `${compareTotalEffectiveWeightedTonnage.toLocaleString()} kg`, delta(compareTotalEffectiveWeightedTonnage, totalEffectiveWeightedTonnage)],
+                              total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', totalWeightedTonnage.toLocaleString(), compareTotalWeightedTonnage.toLocaleString(), delta(compareTotalWeightedTonnage, totalWeightedTonnage)],
+                              effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', totalEffectiveWeightedTonnage.toLocaleString(), compareTotalEffectiveWeightedTonnage.toLocaleString(), delta(compareTotalEffectiveWeightedTonnage, totalEffectiveWeightedTonnage)],
                             },
                           },
                           {
                             id: 'tut',
+                            unit: 's',
+                            tightUnit: true,
                             variants: {
-                              total: ['TUT', 'tut', 'Tut', `${totalTut.toLocaleString()}s`, `${compareTotalTut.toLocaleString()}s`, delta(compareTotalTut, totalTut)],
-                              effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', `${totalEffectiveTut.toLocaleString()}s`, `${compareTotalEffectiveTut.toLocaleString()}s`, delta(compareTotalEffectiveTut, totalEffectiveTut)],
+                              total: ['TUT', 'tut', 'Tut', totalTut.toLocaleString(), compareTotalTut.toLocaleString(), delta(compareTotalTut, totalTut)],
+                              effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', totalEffectiveTut.toLocaleString(), compareTotalEffectiveTut.toLocaleString(), delta(compareTotalEffectiveTut, totalEffectiveTut)],
                             },
                           },
                           {
                             id: 'sets',
+                            unit: 'sets',
                             isBar: true,
                             variants: {
-                              total: ['Volume', 'sets', 'Sets', `${totalSets.toLocaleString()} sets`, `${compareTotalSets.toLocaleString()} sets`, delta(compareTotalSets, totalSets)],
+                              total: ['Volume', 'sets', 'Sets', totalSets.toLocaleString(), compareTotalSets.toLocaleString(), delta(compareTotalSets, totalSets)],
                             },
                           },
                           {
                             id: 'fatigue',
+                            unit: '',
                             modes: ['systemic', 'local'],
                             variants: {
-                              systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', `${totalFatigue.toLocaleString()}`, `${compareTotalFatigue.toLocaleString()}`, delta(compareTotalFatigue, totalFatigue)],
-                              local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', `${totalLocalFatigue.toLocaleString()}`, `${compareTotalLocalFatigue.toLocaleString()}`, delta(compareTotalLocalFatigue, totalLocalFatigue)],
+                              systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', totalFatigue.toLocaleString(), compareTotalFatigue.toLocaleString(), delta(compareTotalFatigue, totalFatigue)],
+                              local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', totalLocalFatigue.toLocaleString(), compareTotalLocalFatigue.toLocaleString(), delta(compareTotalLocalFatigue, totalLocalFatigue)],
                             },
                           },
                         ].map((card) => {
@@ -1394,7 +1360,7 @@ const DashboardTab = ({
                           const valsB = sparkSeriesB[metricKey];
                           return (
                             <div key={card.id} className={`metric-summary-card ${cls}`} onClick={() => { setSelectedMetricDetail(cls); }}>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <div className="metric-card-header">
                                 <span className="metric-label">{label}</span>
                                 {hasToggle && (
                                   <CardModeToggle
@@ -1405,37 +1371,39 @@ const DashboardTab = ({
                                   />
                                 )}
                               </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <div className="metric-compare-values">
+                                <div className="metric-compare-row">
                                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-primary)', flexShrink: 0 }} />
-                                  <span className="metric-value" style={{ fontSize: isMobile ? '1.1rem' : '1.35rem' }}>{valA}</span>
+                                  <span className="metric-value metric-compare-value">{renderMetricAmount(valA, card.unit, card.tightUnit)}</span>
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <div className="metric-compare-row">
                                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
-                                  <span className="metric-value" style={{ fontSize: isMobile ? '0.95rem' : '1.1rem', opacity: 0.85 }}>{valB}</span>
+                                  <span className="metric-value metric-compare-value secondary">{renderMetricAmount(valB, card.unit, card.tightUnit)}</span>
                                   {d && (
-                                    <span style={{ marginLeft: 'auto', fontSize: '0.7rem', fontWeight: 600, color: (isFatigueMetric ? !d.pos : d.pos) ? '#10b981' : '#f43f5e' }}>
+                                    <span className="metric-compare-delta" style={{ color: (isFatigueMetric ? !d.pos : d.pos) ? '#10b981' : '#f43f5e' }}>
                                       {d.pos ? '▲' : '▼'} {Math.abs(d.val).toFixed(2)}%
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              {card.isBar ? (
-                                <MetricBarSparkline
-                                  values={valsA}
-                                  compareValues={valsB}
-                                  color="var(--accent-primary)"
-                                  compareColor="var(--accent-secondary)"
-                                />
-                              ) : (
-                                <MetricSparkline
-                                  values={valsA}
-                                  compareValues={valsB}
-                                  color="var(--accent-primary)"
-                                  compareColor="var(--accent-secondary)"
-                                  gradId={`spark-cmp-${card.id}`}
-                                />
-                              )}
+                              <div className="metric-sparkline-wrap">
+                                {card.isBar ? (
+                                  <MetricBarSparkline
+                                    values={valsA}
+                                    compareValues={valsB}
+                                    color="var(--accent-primary)"
+                                    compareColor="var(--accent-secondary)"
+                                  />
+                                ) : (
+                                  <MetricSparkline
+                                    values={valsA}
+                                    compareValues={valsB}
+                                    color="var(--accent-primary)"
+                                    compareColor="var(--accent-secondary)"
+                                    gradId={`spark-cmp-${card.id}`}
+                                  />
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -1446,57 +1414,64 @@ const DashboardTab = ({
                       {[
                         {
                           id: 'reps',
+                          unit: 'reps',
                           variants: {
-                            total: ['Reps', 'volume', 'Volume', 'var(--color-volume)', `${totalVolume.toLocaleString()} reps`],
-                            effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', 'var(--color-effective-volume)', `${totalEffectiveReps.toLocaleString()} reps`],
+                            total: ['Reps', 'volume', 'Volume', 'var(--color-volume)', totalVolume.toLocaleString()],
+                            effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', 'var(--color-effective-volume)', totalEffectiveReps.toLocaleString()],
                           },
                         },
                         {
                           id: 'tonnage',
+                          unit: 'kg',
                           variants: {
-                            total: ['Tonnage', 'tonnage', 'Tonnage', 'var(--color-tonnage)', `${totalTonnage.toLocaleString()} kg`],
-                            effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', 'var(--color-effective-tonnage)', `${totalEffectiveTonnage.toLocaleString()} kg`],
+                            total: ['Tonnage', 'tonnage', 'Tonnage', 'var(--color-tonnage)', totalTonnage.toLocaleString()],
+                            effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', 'var(--color-effective-tonnage)', totalEffectiveTonnage.toLocaleString()],
                           },
                         },
                         {
                           id: 'weightedTonnage',
+                          unit: 'kg',
                           variants: {
-                            total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', 'var(--color-weighted-tonnage)', `${totalWeightedTonnage.toLocaleString()} kg`],
-                            effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', 'var(--color-effective-weighted-tonnage)', `${totalEffectiveWeightedTonnage.toLocaleString()} kg`],
+                            total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', 'var(--color-weighted-tonnage)', totalWeightedTonnage.toLocaleString()],
+                            effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', 'var(--color-effective-weighted-tonnage)', totalEffectiveWeightedTonnage.toLocaleString()],
                           },
                         },
                         {
                           id: 'tut',
+                          unit: 's',
+                          tightUnit: true,
                           variants: {
-                            total: ['TUT', 'tut', 'Tut', 'var(--color-tut)', `${totalTut.toLocaleString()}s`],
-                            effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', 'var(--color-effective-tut)', `${totalEffectiveTut.toLocaleString()}s`],
+                            total: ['TUT', 'tut', 'Tut', 'var(--color-tut)', totalTut.toLocaleString()],
+                            effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', 'var(--color-effective-tut)', totalEffectiveTut.toLocaleString()],
                           },
                         },
                         {
                           id: 'sets',
+                          unit: 'sets',
                           isBar: true,
                           variants: {
-                            total: ['Volume', 'sets', 'Sets', 'var(--color-sets)', `${totalSets.toLocaleString()} sets`],
+                            total: ['Volume', 'sets', 'Sets', 'var(--color-sets)', totalSets.toLocaleString()],
                           },
                         },
                         {
                           id: 'fatigue',
+                          unit: '',
                           modes: ['systemic', 'local'],
                           variants: {
-                            systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', 'var(--color-fatigue)', `${totalFatigue.toLocaleString()}`],
-                            local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', 'var(--color-local-fatigue)', `${totalLocalFatigue.toLocaleString()}`],
+                            systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', 'var(--color-fatigue)', totalFatigue.toLocaleString()],
+                            local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', 'var(--color-local-fatigue)', totalLocalFatigue.toLocaleString()],
                           },
                         },
                       ].map((card) => {
                         const modeList = card.modes || Object.keys(card.variants);
                         const hasToggle = modeList.length > 1;
                         const mode = hasToggle ? (cardModes[card.id] || modeList[0]) : modeList[0];
-                        const [label, cls, metricKey, color, formattedVal] = card.variants[mode];
+                        const [label, cls, metricKey, color, formattedNum] = card.variants[mode];
                         const isFatigueMetric = cls === 'fatigue' || cls === 'local-fatigue';
                         const vals = sparkSeriesA[metricKey];
                         return (
                           <div key={card.id} className={`metric-summary-card ${cls}`} onClick={() => { setSelectedMetricDetail(cls); }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                            <div className="metric-card-header">
                               <span className="metric-label">{label}</span>
                               {hasToggle && (
                                 <CardModeToggle
@@ -1507,13 +1482,15 @@ const DashboardTab = ({
                                 />
                               )}
                             </div>
-                            <span className="metric-value">{formattedVal}</span>
+                            <span className="metric-value">{renderMetricAmount(formattedNum, card.unit, card.tightUnit)}</span>
                             <TrendBadge values={vals} invertColor={isFatigueMetric} />
-                            {card.isBar ? (
-                              <MetricBarSparkline values={vals} color={color} />
-                            ) : (
-                              <MetricSparkline values={vals} color={color} gradId={`spark-${card.id}`} />
-                            )}
+                            <div className="metric-sparkline-wrap">
+                              {card.isBar ? (
+                                <MetricBarSparkline values={vals} color={color} />
+                              ) : (
+                                <MetricSparkline values={vals} color={color} gradId={`spark-${card.id}`} />
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -1525,8 +1502,8 @@ const DashboardTab = ({
 
                     {/* Muscle Group Volume */}
                     <div className="chart-container">
-                      <div className="chart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
+                      <div className="chart-header">
+                        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {dashMuscleMacro !== 'all' 
                             ? (muscleMetric === 'sets' ? `${dashMuscleMacro} Sub-group Volume` : `${dashMuscleMacro} Sub-group Reps`)
                             : (muscleMetric === 'sets' ? 'Muscle Group Volume' : 'Muscle Group Reps')}
@@ -1538,33 +1515,13 @@ const DashboardTab = ({
                           return (
                             <button
                               type="button"
+                              className="metric-toggle-btn"
                               onClick={() => setMuscleMetric(nextOpt.value)}
                               aria-label={`Switch to ${nextOpt.label}`}
                               title={`Switch to ${nextOpt.label}`}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '5px',
-                                padding: '0 9px',
-                                height: '24px',
-                                borderRadius: 'var(--button-radius)',
-                                border: '1px solid var(--border-color)',
-                                background: 'var(--bg-secondary)',
-                                boxShadow: 'var(--card-shadow)',
-                                color: '#ffffff',
-                                fontSize: '0.64rem',
-                                fontWeight: 500,
-                                letterSpacing: '0.03em',
-                                lineHeight: 1,
-                                textTransform: 'uppercase',
-                                cursor: 'pointer',
-                                flexShrink: 0,
-                                transition: 'background 0.15s ease, border-color 0.15s ease',
-                              }}
                             >
-                              <span style={{ transform: 'translateY(0.5px)' }}>{currentOpt.label}</span>
-                              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
+                              <span>{currentOpt.label}</span>
+                              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7, flexShrink: 0 }}>
                                 <path d="M11 2l3 3-3 3" />
                                 <path d="M14 5H3" />
                                 <path d="M5 14l-3-3 3-3" />

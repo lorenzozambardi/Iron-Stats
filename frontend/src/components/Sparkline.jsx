@@ -12,7 +12,7 @@ export const TrendBadge = React.memo(({ values, invertColor = false }) => {
   const pos = Number(pct.toFixed(2)) >= 0;
   const isGood = invertColor ? !pos : pos;
   return (
-    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isGood ? '#10b981' : '#f43f5e', lineHeight: 1.1 }}>
+    <span className={`metric-trend-badge ${isGood ? 'positive' : 'negative'}`}>
       {pos ? '▲' : '▼'} {Math.abs(pct).toFixed(2)}%
     </span>
   );

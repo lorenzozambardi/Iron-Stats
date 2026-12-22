@@ -292,11 +292,13 @@ const SingleDonut = ({
             gap: '6px',
             fontSize: '0.75rem',
             fontWeight: 600,
+            lineHeight: 1.2,
             color: 'var(--text-secondary)',
+            fontVariantNumeric: 'tabular-nums',
             marginBottom: '2px',
           }}
         >
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: dotColor }} />
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: dotColor, flexShrink: 0 }} />
           <span>{headerLabel}</span>
         </div>
       )}
@@ -341,9 +343,10 @@ const SingleDonut = ({
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill={s.textColor}
-                    fontSize="12"
+                    fontSize="11.5"
                     fontWeight="700"
-                    style={{ pointerEvents: 'none' }}
+                    fontFamily="var(--font-display)"
+                    style={{ pointerEvents: 'none', fontVariantNumeric: 'tabular-nums' }}
                   >
                     {s.pctText}
                   </text>
@@ -369,23 +372,26 @@ const SingleDonut = ({
               >
                 <text
                   x={s.labelX}
-                  y={s.labelY - 6}
+                  y={s.labelY - 7}
                   textAnchor={s.textAnchor}
                   dominantBaseline="central"
                   fill={s.color}
-                  fontSize="12.5"
+                  fontSize="12"
                   fontWeight="600"
+                  fontFamily="var(--font-sans)"
                 >
                   {s.name}
                 </text>
                 <text
                   x={s.labelX}
-                  y={s.labelY + 9}
+                  y={s.labelY + 8}
                   textAnchor={s.textAnchor}
                   dominantBaseline="central"
                   fill="var(--text-secondary)"
                   fontSize="11"
                   fontWeight="600"
+                  fontFamily="var(--font-sans)"
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {s.fitsInside ? formattedVal : `${formattedVal} · ${s.pctText}`}
                 </text>
@@ -403,32 +409,39 @@ const SingleDonut = ({
             <>
               <text
                 x={cx}
-                y={cy - 18}
+                y={cy - 19}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill={activeSlice.color}
                 fontSize="11.5"
                 fontWeight="700"
+                fontFamily="var(--font-sans)"
               >
                 {activeSlice.name}
               </text>
               <text
                 x={cx}
-                y={cy + 3}
+                y={cy + 1}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="var(--text-primary)"
                 fontSize="20"
                 fontWeight="700"
                 fontFamily="var(--font-display)"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
               >
                 {activeSlice.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}
               </text>
               <text
                 x={cx}
-                y={cy + 21}
+                y={cy + 20}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="var(--text-muted)"
-                fontSize="10"
+                fontSize="10.5"
                 fontWeight="600"
+                fontFamily="var(--font-sans)"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
               >
                 {`${activeSlice.pct.toFixed(1)}% · ${metricUnitLabel}`}
               </text>
@@ -437,22 +450,26 @@ const SingleDonut = ({
             <>
               <text
                 x={cx}
-                y={cy - 5}
+                y={cy - 6}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="var(--text-primary)"
-                fontSize="20"
+                fontSize="21"
                 fontWeight="700"
                 fontFamily="var(--font-display)"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
               >
                 {total.toLocaleString(undefined, { maximumFractionDigits: 1 })}
               </text>
               <text
                 x={cx}
-                y={cy + 14}
+                y={cy + 13}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="var(--text-muted)"
-                fontSize="10"
+                fontSize="10.5"
                 fontWeight="600"
+                fontFamily="var(--font-sans)"
                 letterSpacing="0.06em"
               >
                 {centerSubLabel || `TOTAL ${metricUnitLabel}`}

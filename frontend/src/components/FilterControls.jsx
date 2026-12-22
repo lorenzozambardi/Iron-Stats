@@ -174,8 +174,9 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', ...style }}>
       {label && (
         <span style={{
-          fontSize: '0.68rem',
+          fontSize: '0.6875rem',
           fontWeight: 700,
+          lineHeight: 1.2,
           textTransform: 'uppercase',
           letterSpacing: '0.06em',
           color: '#ffffff',
@@ -412,8 +413,9 @@ export const DualWeekSlider = ({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
       <span style={{
-        fontSize: '0.68rem',
+        fontSize: '0.6875rem',
         fontWeight: 700,
+        lineHeight: 1.2,
         textTransform: 'uppercase',
         letterSpacing: '0.06em',
         color: '#ffffff',
@@ -502,7 +504,7 @@ export const DualWeekSlider = ({
           )}
         </div>
 
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap', flexShrink: 0, minWidth: '84px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, lineHeight: 1.2, color: '#ffffff', whiteSpace: 'nowrap', flexShrink: 0, minWidth: '84px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
           {rangeText}
         </span>
       </div>
@@ -582,7 +584,7 @@ export const TensionRomSlider = ({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
       {leftLabel && (
-        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.7rem', lineHeight: 1.2, color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
           {leftLabel}
         </span>
       )}
@@ -647,7 +649,7 @@ export const TensionRomSlider = ({
         </div>
       </div>
       {rightLabel && (
-        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.7rem', lineHeight: 1.2, color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
           {rightLabel}
         </span>
       )}
