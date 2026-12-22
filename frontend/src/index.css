@@ -32,6 +32,7 @@
   --color-local-fatigue: #fb7185; /* Rose 400 */
 
   /* OneDark (warmer) palette from navarasu/onedark.nvim */
+  --onedark-bg-yellow: #e2c792;
   --onedark-fg: #a7aab0;
   --onedark-purple: #bb70d2;
   --onedark-green: #8fb573;
@@ -46,14 +47,14 @@
   /* Editor typography & syntax tokens */
   --editor-size-session: 1.5em;
   --editor-size-heading: 1.25em;
-  --editor-color-session: var(--text-primary);
+  --editor-color-session: var(--onedark-bg-yellow);
   --editor-color-text: var(--onedark-fg);
   --editor-color-exercise-name: var(--onedark-blue);
   --editor-color-rest: var(--onedark-cyan);
   --editor-color-tempo: var(--onedark-purple);
   --editor-color-exercise-meta: var(--onedark-light-grey);
-  --editor-color-weight: var(--onedark-green);
-  --editor-color-reps: var(--onedark-fg);
+  --editor-color-weight: var(--onedark-orange);
+  --editor-color-reps: var(--onedark-green);
   --editor-color-rpe: var(--onedark-yellow);
   --editor-color-intensity: var(--onedark-red);
   --editor-color-partial: var(--editor-color-intensity);
