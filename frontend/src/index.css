@@ -34,18 +34,23 @@
   /* Editor typography & syntax tokens */
   --editor-size-session: 1.5em;
   --editor-size-heading: 1.25em;
-  --editor-color-text: var(--text-primary);
-  --editor-color-secondary: var(--text-secondary);
-  --editor-color-muted: var(--text-muted);
-  --editor-color-delimiter: var(--text-muted);
-  --editor-color-comment: var(--text-muted);
-  --editor-color-rest: var(--accent-secondary);
-  --editor-color-weight: var(--text-primary);
-  --editor-color-reps: var(--text-primary);
-  --editor-color-partial: var(--text-primary);
-  --editor-color-assisted: var(--text-primary);
-  --editor-color-rpe: var(--text-primary);
-  --editor-color-dropset: var(--color-fatigue);
+  --editor-color-session: #ffffff;
+  --editor-color-text: #f4f4f5;
+  --editor-color-exercise-name: #f4f4f5;
+  --editor-color-exercise-meta: #d4d4d8;
+  --editor-color-rest: var(--color-effective-weighted-tonnage);
+  --editor-color-dates-header: #8b919c;
+  --editor-color-date: #727782;
+  --editor-color-secondary: #a1a1aa;
+  --editor-color-muted: #727782;
+  --editor-color-delimiter: #636975;
+  --editor-color-comment: #7c8798;
+  --editor-color-weight: #fafafa;
+  --editor-color-reps: #e4e4e7;
+  --editor-color-partial: #e4e4e7;
+  --editor-color-assisted: #e4e4e7;
+  --editor-color-rpe: #e4e4e7;
+  --editor-color-dropset: var(--color-local-fatigue);
 
 
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -438,7 +443,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: -0.02em;
-  color: var(--editor-color-text);
+  color: var(--editor-color-session);
   font-variant-numeric: tabular-nums;
 }
 
@@ -447,22 +452,22 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
   line-height: 1.45;
   letter-spacing: -0.015em;
-  color: var(--editor-color-text);
+  color: var(--editor-color-session);
   font-variant-numeric: tabular-nums;
 }
 
 .foldable-editor-root .cm-log-hash {
   color: var(--editor-color-delimiter);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .foldable-editor-root .cm-log-dates-header {
-  color: var(--editor-color-muted);
+  color: var(--editor-color-dates-header);
   font-weight: 600;
 }
 
 .foldable-editor-root .cm-log-date {
-  color: var(--editor-color-muted);
+  color: var(--editor-color-date);
   font-variant-numeric: tabular-nums;
 }
 
@@ -477,13 +482,17 @@ h1, h2, h3, h4, h5, h6 {
 
 .foldable-editor-root .cm-log-exercise {
   font-weight: 700;
-  color: var(--editor-color-text);
+  color: var(--editor-color-exercise-name);
 }
 
-.foldable-editor-root .cm-log-exercise-name,
+.foldable-editor-root .cm-log-exercise-name {
+  font-weight: 700;
+  color: var(--editor-color-exercise-name);
+}
+
 .foldable-editor-root .cm-log-exercise-meta {
   font-weight: 700;
-  color: var(--editor-color-text);
+  color: var(--editor-color-exercise-meta);
 }
 
 .foldable-editor-root .cm-log-exercise-rest {
@@ -494,6 +503,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .foldable-editor-root .cm-log-sep {
   color: var(--editor-color-delimiter);
+  font-weight: 400;
 }
 
 .foldable-editor-root .cm-log-set {
