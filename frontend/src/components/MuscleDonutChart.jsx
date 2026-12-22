@@ -321,9 +321,7 @@ const SingleDonut = ({
                 style={{
                   cursor: 'pointer',
                   opacity: isDimmed ? 0.42 : 1,
-                  transform: isHovered ? 'scale(1.03)' : 'scale(1)',
-                  transformOrigin: `${cx}px ${cy}px`,
-                  transition: 'opacity 0.18s ease, transform 0.18s ease',
+                  transition: 'opacity 0.18s ease',
                 }}
                 onMouseEnter={() => setHoveredName(s.name)}
                 onClick={() => setHoveredName(isHovered ? null : s.name)}

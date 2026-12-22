@@ -439,7 +439,7 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--border-color);
   border-radius: var(--button-radius);
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -447,12 +447,7 @@ h1, h2, h3, h4, h5, h6 {
 .btn:hover {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.2);
-  transform: translateY(-1px);
 }
-}
-
-.btn:active {
-  transform: translateY(0);
 }
 
 .btn-primary {
@@ -652,11 +647,9 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   overflow: visible;
   contain: layout style;
-  transition: transform var(--transition-fast);
 }
 
 .metric-summary-card:focus-visible {
-  transform: translateY(-2px);
   z-index: 20;
 }
 
@@ -664,7 +657,6 @@ h1, h2, h3, h4, h5, h6 {
 
 .metric-summary-card:hover,
 .metric-summary-card:has(.info-icon-wrapper:hover) {
-  transform: translateY(-2px);
   z-index: 20;
 }
 }
@@ -868,7 +860,7 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: var(--button-radius);
   box-shadow: var(--card-shadow);
   padding: 16px 22px;
-  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -880,7 +872,6 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (hover: hover) and (pointer: fine) {
 .exercise-db-card:hover {
-  transform: translateY(-2px);
   border-color: var(--border-color-hover);
   background: var(--bg-glass-active);
 }
@@ -1121,7 +1112,7 @@ input::-webkit-list-button {
   border-radius: var(--card-radius);
   padding: 20px;
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), box-shadow var(--transition-fast);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1130,7 +1121,6 @@ input::-webkit-list-button {
 @media (hover: hover) and (pointer: fine) {
 
 .session-card:hover {
-  transform: translateY(-2px);
   border-color: var(--accent-primary);
   background: rgba(255,255,255,0.03);
 }
@@ -1758,7 +1748,7 @@ input::-webkit-list-button {
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1766,7 +1756,6 @@ input::-webkit-list-button {
 .btn-icon-small:hover {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
-  transform: scale(1.05);
 }
 }
 
@@ -1889,14 +1878,6 @@ input::-webkit-list-button {
   background: var(--accent-primary);
   cursor: pointer;
   box-shadow: 0 0 8px var(--accent-primary);
-  transition: transform 0.1s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-
-.muscle-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-}
 }
 
 .muscle-slider::-moz-range-thumb {
@@ -1906,15 +1887,7 @@ input::-webkit-list-button {
   background: var(--accent-primary);
   cursor: pointer;
   box-shadow: 0 0 8px var(--accent-primary);
-  transition: transform 0.1s;
   border: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-
-.muscle-slider::-moz-range-thumb:hover {
-  transform: scale(1.2);
-}
 }
 
 /* Tooltip Styles for Summary Metric Info Buttons */
@@ -1936,7 +1909,7 @@ input::-webkit-list-button {
   position: absolute;
   bottom: 135%;
   left: 50%;
-  transform: translateX(-50%) scale(0.95);
+  transform: translateX(-50%);
   background: var(--bg-glass-active);
   border: 1px solid var(--border-color);
   padding: 14px 16px;
@@ -1948,7 +1921,7 @@ input::-webkit-list-button {
   -webkit-backdrop-filter: blur(20px);
   z-index: 50;
   opacity: 0;
-  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s;
   color: var(--text-primary);
   font-size: 0.75rem;
   line-height: 1.5;
@@ -1973,7 +1946,7 @@ input::-webkit-list-button {
 .info-icon-wrapper:hover .info-tooltip {
   visibility: visible;
   opacity: 1;
-  transform: translateX(-50%) scale(1) translateY(-4px);
+  transform: translateX(-50%);
   z-index: 50;
 }
 }
@@ -3770,7 +3743,7 @@ input::-webkit-list-button {
     position: absolute;
     left: calc(100% + 14px);
     top: 50%;
-    transform: translateY(-50%) translateX(-4px);
+    transform: translateY(-50%);
     background: var(--bg-secondary, #141414);
     color: var(--text-primary);
     border: 1px solid var(--border-color-hover);
@@ -3784,7 +3757,7 @@ input::-webkit-list-button {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+    transition: opacity 0.14s ease, visibility 0.14s ease;
     z-index: 2600;
   }
 
@@ -3792,7 +3765,6 @@ input::-webkit-list-button {
   .desktop-sidebar-brand[data-tooltip]:hover::after {
     opacity: 1;
     visibility: visible;
-    transform: translateY(-50%) translateX(0);
   }
 }
 
@@ -4258,15 +4230,11 @@ input::-webkit-list-button {
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .settings-swatch-btn.dark {
   border-color: rgba(255, 255, 255, 0.2);
-}
-
-.settings-swatch-btn:hover {
-  transform: scale(1.1);
 }
 
 .settings-swatch-btn.selected {
@@ -4342,12 +4310,11 @@ input::-webkit-list-button {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition: transform var(--transition-fast), border-color var(--transition-fast);
+  transition: border-color var(--transition-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .profile-preview-card:hover {
-    transform: translateY(-2px);
     border-color: var(--border-accent);
   }
 }
@@ -4583,12 +4550,6 @@ input::-webkit-list-button {
 
 .metric-summary-card.profile-static-card {
   cursor: default;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .metric-summary-card.profile-static-card:hover {
-    transform: none;
-  }
 }
 
 /* Android In-App Updater Banner & Settings Section */
