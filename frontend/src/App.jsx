@@ -4,7 +4,6 @@ import {
   Save,
   BarChart3,
   Search,
-  Plus,
   AlertCircle,
   RotateCcw,
   Bot,
@@ -47,6 +46,7 @@ import { isWeekInRange, formatWeekRangeLabel } from './components/helpers';
 import { getLogbookFilterMeta, filterLogbookText, mergeFilteredLogbook } from './components/editorFilterUtils';
 import { formatLogbookSpaces } from './formatLogbook';
 import { SettingsPanel } from './components/SettingsPanel';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { UpdateBanner } from './components/UpdateBanner';
 import { useAppUpdater } from './hooks/useAppUpdater';
 import {
@@ -359,7 +359,15 @@ export default function App() {
   const canRedo = !editingProfileMd && historyIndex < historyLength - 1;
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
+    const handleResize = () => {
+      const nextIsMobile = window.innerWidth <= 768;
+      setIsMobile(nextIsMobile);
+      if (nextIsMobile) {
+        setShowDesktopSettings(false);
+      } else {
+        setShowMobileSettings(false);
+      }
+    };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -651,9 +659,9 @@ export default function App() {
   const storageDrawerRef = useRef({ isOpen: false, close: null });
   const appUpdater = useAppUpdater();
 
-  const resetStorageDrawer = () => {
+  const resetStorageDrawer = useCallback(() => {
     storageDrawerRef.current.close?.();
-  };
+  }, []);
   const initCfg = getStorageConfig();
   const [pendingDirType, setPendingDirType] = useState(initCfg.dirType === 'custom' ? 'documents' : initCfg.dirType);
   const [pendingSubfolder, setPendingSubfolder] = useState(initCfg.subfolder);
@@ -888,7 +896,7 @@ export default function App() {
       cancelled = true;
       if (backListener) backListener.remove();
     };
-  }, [profileOpen, selectedMetricDetail, showNewProgramModal, showExerciseModal, showMobileSettings]);
+  }, [profileOpen, selectedMetricDetail, showNewProgramModal, showExerciseModal, showMobileSettings, resetStorageDrawer]);
 
   const loadInitialData = useCallback((markSyncing = false) => {
     const reqId = ++loadRequestIdRef.current;
@@ -1819,7 +1827,57 @@ export default function App() {
 
   return (
     <div className="app-container">
-      {/* Header */}
+      {/* Desktop Left Sidebar (Instagram-style, desktop only) */}
+      {!isMobile && (
+        <DesktopSidebar
+          activeTab={activeTab}
+          onSelectTab={scrollToTab}
+          showDesktopSettings={showDesktopSettings}
+          setShowDesktopSettings={setShowDesktopSettings}
+          resetStorageDrawer={resetStorageDrawer}
+          profiles={profiles}
+          activeProfile={activeProfile}
+          handleProfileSelect={handleProfileSelect}
+          currentProgram={currentProgram}
+          handleProgramChange={handleProgramChange}
+          programs={programs}
+          setShowNewProgramModal={setShowNewProgramModal}
+          syncStatus={syncStatus}
+          editingProfileMd={editingProfileMd}
+          settingsProps={{
+            editorType,
+            setEditorType,
+            editorMode,
+            setEditorMode,
+            appPalette,
+            setAppPalette,
+            APP_PALETTES,
+            secAccentPalette,
+            setSecAccentPalette,
+            bgPalette,
+            setBgPalette,
+            BG_PALETTES,
+            secPalette,
+            setSecPalette,
+            SEC_PALETTES,
+            storageDrawerRef,
+            getStorageConfig,
+            handlePickFolder,
+            storagePickError,
+            handleResetStorage,
+            pendingDirType,
+            setPendingDirType,
+            pendingSubfolder,
+            setPendingSubfolder,
+            applyStorageConfig,
+            dateFormat,
+            setDateFormat,
+            appUpdater,
+          }}
+        />
+      )}
+
+      {/* Header (Mobile) */}
       <header className="app-header">
         <button className="mobile-burger-btn" style={{ pointerEvents: 'auto', position: 'relative' }} onClick={() => { resetStorageDrawer(); setShowMobileSettings(true); }}>
           <Settings size={22} color="var(--text-primary)" strokeWidth={1.5} />
@@ -1933,131 +1991,6 @@ export default function App() {
               />
             </div>
           </div>
-        </div>
-
-        {/* Header Controls (Desktop) */}
-        <div className="header-controls desktop-only" style={{ position: 'relative' }}>
-          {/* Profile Selector */}
-          {profiles.length > 0 && (
-            <div className="program-selector-container">
-              <span className="program-label">Profile:</span>
-              <select
-                className="program-select"
-                aria-label="Active Profile"
-                value={activeProfile}
-                onChange={(e) => handleProfileSelect(e.target.value)}
-              >
-                {profiles.map(prof => (
-                  <option key={prof} value={prof}>
-                    {prof}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Program Selector */}
-          <div className="program-selector-container">
-            <span className="program-label">Program:</span>
-            <select 
-              className="program-select"
-              aria-label="Active Program"
-              value={currentProgram}
-              onChange={(e) => handleProgramChange(e.target.value)}
-              disabled={programs.length === 0}
-            >
-              {programs.length === 0 ? (
-                <option value="" disabled>No programs</option>
-              ) : (
-                programs.map(prog => (
-                  <option key={prog} value={prog}>
-                    {prog}
-                  </option>
-                ))
-              )}
-            </select>
-            <button 
-              className="btn-icon-small" 
-              onClick={() => setShowNewProgramModal(true)}
-              title="Create New Program"
-            >
-              <Plus size={14} />
-            </button>
-          </div>
-
-          {/* Sync Indicator */}
-          <div className="status-badge">
-            <div className={`status-dot ${syncStatus}`}></div>
-            <span>
-              {syncStatus === 'syncing' ? 'Saving...' :
-               syncStatus === 'error' ? 'Sync Error' :
-               syncStatus === 'saved' ? (editingProfileMd ? 'Synced with profile' : (currentProgram ? `Synced with ${currentProgram}` : 'Synced')) : 'Offline'}
-            </span>
-          </div>
-
-          <button 
-            className="tab-btn settings-desktop-btn" 
-            onClick={() => {
-              setShowDesktopSettings(!showDesktopSettings);
-              resetStorageDrawer();
-            }}
-            title="Settings"
-            style={{ marginLeft: '8px', padding: '6px', background: showDesktopSettings ? 'rgba(255, 255, 255, 0.03)' : '' }}
-          >
-            <Settings size={18} />
-          </button>
-
-          {showDesktopSettings && (
-            <div className="desktop-settings-dropdown" style={{
-              position: 'absolute',
-              top: '100%',
-              right: 0,
-              marginTop: '12px',
-              background: 'var(--bg-secondary, #121212)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--card-radius)',
-              padding: '20px',
-              width: 'max-content',
-              maxWidth: '400px',
-              zIndex: 3000,
-              boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '20px'
-            }}>
-              <SettingsPanel
-                editorType={editorType}
-                setEditorType={setEditorType}
-                editorMode={editorMode}
-                setEditorMode={setEditorMode}
-                appPalette={appPalette}
-                setAppPalette={setAppPalette}
-                APP_PALETTES={APP_PALETTES}
-                secAccentPalette={secAccentPalette}
-                setSecAccentPalette={setSecAccentPalette}
-                bgPalette={bgPalette}
-                setBgPalette={setBgPalette}
-                BG_PALETTES={BG_PALETTES}
-                secPalette={secPalette}
-                setSecPalette={setSecPalette}
-                SEC_PALETTES={SEC_PALETTES}
-                showProgramSelector={false}
-                storageDrawerRef={storageDrawerRef}
-                getStorageConfig={getStorageConfig}
-                handlePickFolder={handlePickFolder}
-                storagePickError={storagePickError}
-                handleResetStorage={handleResetStorage}
-                pendingDirType={pendingDirType}
-                setPendingDirType={setPendingDirType}
-                pendingSubfolder={pendingSubfolder}
-                setPendingSubfolder={setPendingSubfolder}
-                applyStorageConfig={applyStorageConfig}
-                dateFormat={dateFormat}
-                setDateFormat={setDateFormat}
-                appUpdater={appUpdater}
-              />
-            </div>
-          )}
         </div>
       </header>
 
@@ -2393,7 +2326,10 @@ export default function App() {
         {/* TAB CONTENT: GENERATOR */}
         <div className={`swipe-view ${activeTab === 'generator' ? 'active-desktop' : ''}`} id="view-generator">
           {(isMobile || activeTab === 'generator') && (
-          <div className="tab-workspace-flat" style={{ height: 'calc(100vh - 80px)', padding: '20px' }}>
+          <div
+            className="tab-workspace-flat"
+            style={isMobile ? { height: 'calc(100vh - 80px)', padding: '20px' } : { height: '100%', padding: '20px 28px' }}
+          >
             <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '200px', color: 'var(--text-muted)' }}>Loading Generator...</div>}>
               <GeneratorConfig
                 isMobile={isMobile}

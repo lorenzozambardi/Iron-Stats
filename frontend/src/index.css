@@ -254,14 +254,25 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 
-/* Add padding to scrollable containers on desktop so content slides under the absolute header and above the floating bottom nav */
+/* Clean desktop workspace padding (navigation lives in the left sidebar) */
 @media (min-width: 769px) {
-  .editor-tab-workspace,
-  .tab-workspace-flat,
-  .db-tab-workspace,
+  .editor-tab-workspace {
+    padding: 16px 28px 20px 28px !important;
+  }
+  .tab-workspace-flat {
+    padding: 20px 28px !important;
+  }
+  .db-tab-workspace {
+    padding: 20px 28px 0 28px !important;
+  }
   .main-content-card > .glass-card-body {
-    padding-top: 85px !important;
-    padding-bottom: 100px !important;
+    padding: 20px 28px 36px 28px !important;
+  }
+  .exercise-db-grid {
+    padding: 2px 2px 28px 2px;
+  }
+  .easy-editor-container {
+    padding: 12px 4px 28px 4px !important;
   }
 }
 
@@ -3440,204 +3451,379 @@ input::-webkit-list-button {
   border-color: rgba(255,255,255,0.2);
 }
 
-/* Custom Desktop Navigation: Full Mobile Experience on Desktop */
+/* Desktop Navigation: Instagram-style Left Sidebar */
+.desktop-sidebar,
+.desktop-settings-popover {
+  display: none;
+}
+
+@keyframes desktopPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (min-width: 769px) {
-  /* 1. Hide the top desktop elements */
-  .brand, .desktop-only, .tab-nav > .tab-btn, .tab-nav-highlight {
-    display: none !important;
+  :root {
+    --desktop-sidebar-width: 72px;
   }
 
-  /* 2. Style the top header to look like mobile */
-  .app-header {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 18px 16px !important;
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    pointer-events: none !important;
-    z-index: 200 !important;
-  }
-
-  /* 3. Show and style the burger button */
-  .mobile-burger-btn {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    background: var(--bg-secondary) !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.5) !important;
-    pointer-events: auto !important;
-    cursor: pointer !important;
-    width: 44px !important;
-    height: 44px !important;
-    border-radius: 50% !important;
-    padding: 8px !important;
-    margin: 0 !important;
-  }
-  .burger-icon {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 5px !important;
-  }
-  .burger-icon div {
-    width: 18px !important;
-    height: 2px !important;
-    background: var(--text-primary) !important;
-    border-radius: 2px !important;
-  }
-
-  /* 4. Transform tab-nav into the mobile lateral menu */
-  .tab-nav {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    background: var(--bg-primary) !important;
-    flex-direction: column !important;
-    padding: 80px 20px 100px 20px !important;
-    transition: opacity 0.2s ease, transform 0.2s ease !important;
-    z-index: 2000 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    box-shadow: none !important;
-    pointer-events: none !important;
-    overflow-y: auto !important;
-    opacity: 0 !important;
-    transform: translateY(20px) !important;
-  }
-  .tab-nav.mobile-open {
-    opacity: 1 !important;
-    transform: translateY(0) !important;
-    pointer-events: auto !important;
-  }
-  .mobile-close-btn {
-    display: block !important;
-    position: absolute !important;
-    top: 20px !important;
-    right: 20px !important;
-    background: transparent !important;
-    border: none !important;
-    color: var(--text-primary) !important;
-    font-size: 2rem !important;
-    cursor: pointer !important;
-    line-height: 1 !important;
-  }
-
-  /* 5. Fix header controls inside the lateral menu */
-  .tab-nav > .header-controls {
-    display: flex !important;
-    position: static !important;
-    margin: 0 auto !important;
-    width: 100% !important;
-    max-width: 400px !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    padding: 0 !important;
-    gap: 16px !important;
-  }
-  .tab-nav > .header-controls .program-selector-container {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    gap: 8px !important;
-    background: rgba(0, 0, 0, 0.4) !important;
-    border: 1px solid var(--border-color) !important;
-    padding: 8px 12px !important;
-    border-radius: 99px !important;
-    width: calc(100% - 20px) !important;
-    box-sizing: border-box !important;
-  }
-  .tab-nav > .header-controls .program-select {
-    flex: 1 !important;
-    background: transparent !important;
-    border: none !important;
-    color: var(--text-primary) !important;
-    font-size: 0.9rem !important;
-    padding: 4px !important;
-  }
-  .tab-nav > .header-controls .status-badge {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    gap: 8px !important;
-    padding: 8px 12px !important;
-    background: rgba(0, 0, 0, 0.2) !important;
-    border: 1px solid var(--border-color) !important;
-    border-radius: 99px !important;
-    width: calc(100% - 20px) !important;
-    box-sizing: border-box !important;
-  }
-
-  /* 6. Style the bottom nav pill */
+  /* Hide mobile header & floating bottom pill on desktop */
+  .app-header,
   .mobile-bottom-nav {
-    display: flex !important;
-    justify-content: center !important;
-    gap: 4px !important;
-    align-items: center !important;
-    position: fixed !important;
-    bottom: 20px !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    background: var(--bg-secondary) !important;
-    padding: 6px !important;
-    border-radius: 99px !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8) !important;
-    z-index: 1000 !important;
-    width: max-content !important;
-    min-width: 0 !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    margin: 0 !important;
-  }
-  .mobile-bottom-nav-indicator {
-    position: absolute !important;
-    left: 6px !important;
-    width: 48px !important;
-    height: 48px !important;
-    border-radius: 50% !important;
-    background: var(--accent-primary) !important;
-    box-shadow: 0 4px 12px var(--accent-primary-glow) !important;
-    z-index: 1 !important;
-    pointer-events: none !important;
-    will-change: transform !important;
-  }
-  .bottom-nav-btn {
-    background: transparent !important;
-    border: none !important;
-    color: #fff !important;
-    width: 48px !important;
-    height: 48px !important;
-    border-radius: 50% !important;
-    display: flex !important;
-    justify-content: center !important;
-    align-items: center !important;
-    cursor: pointer !important;
-    z-index: 2 !important;
-    position: relative !important;
-  }
-  .bottom-nav-btn svg {
-    transition: none !important;
-  }
-  .mobile-bottom-nav.keyboard-open {
     display: none !important;
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    transition: none !important;
+  }
+
+  /* Offset main workspace beside the fixed left sidebar */
+  .app-container {
+    padding: 0 0 0 var(--desktop-sidebar-width);
+    gap: 0;
+    transition: padding-left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .sync-error-banner {
+    margin: 14px 28px 0 28px;
+  }
+
+  /* Left Navigation Rail */
+  .desktop-sidebar {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--desktop-sidebar-width);
+    background: var(--bg-primary);
+    border-right: 1px solid var(--border-color);
+    padding: 16px 12px 20px 12px;
+    z-index: 1000;
+    transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: visible;
+    user-select: none;
+  }
+
+  .desktop-sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    transition: background-color var(--transition-fast);
+  }
+
+  .desktop-sidebar-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .desktop-sidebar-brand-name {
+    display: none;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+  }
+
+  .desktop-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .desktop-sidebar-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    font-weight: 400;
+    cursor: pointer;
+    position: relative;
+    text-align: left;
+    flex-shrink: 0;
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  .desktop-sidebar-item:focus-visible,
+  .desktop-sidebar-brand:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  .desktop-sidebar-item-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    transition: color var(--transition-fast), filter var(--transition-fast);
+  }
+
+  .desktop-sidebar-label {
+    display: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .desktop-sidebar-item.active {
+    color: var(--text-primary);
+    font-weight: 700;
+    background: var(--accent-primary-subtle);
+    border-color: color-mix(in srgb, var(--accent-primary) 26%, transparent);
+  }
+
+  .desktop-sidebar-item.active .desktop-sidebar-item-icon {
+    color: var(--accent-primary);
+    filter: drop-shadow(0 0 6px var(--accent-primary-glow));
+  }
+
+  .desktop-sidebar-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .desktop-sidebar-workspace {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+  }
+
+  .desktop-sidebar-workspace-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .desktop-sidebar-workspace-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+
+  .desktop-sidebar-program-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .desktop-sidebar-select {
+    min-width: 0;
+    max-width: 118px;
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    padding: 3px 16px 3px 4px;
+    text-align: right;
+    text-overflow: ellipsis;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 2px center;
+    background-size: 11px;
+  }
+
+  .desktop-sidebar-select option {
+    background: var(--bg-secondary, #121212);
+    color: var(--text-primary);
+  }
+
+  .desktop-sidebar-add-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  .desktop-sidebar-sync-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    min-width: 0;
+  }
+
+  .desktop-sidebar-sync-text {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .desktop-sidebar-update-dot {
+    top: -2px;
+    right: -2px;
+  }
+
+  /* Settings Popover anchored beside bottom of left sidebar */
+  .desktop-settings-popover {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: calc(var(--desktop-sidebar-width) + 12px);
+    bottom: 16px;
+    width: 348px;
+    max-width: calc(100vw - var(--desktop-sidebar-width) - 24px);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: var(--bg-secondary, #121212);
+    border: 1px solid var(--border-color-hover);
+    border-radius: 20px;
+    padding: 18px;
+    z-index: 2500;
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.75);
+    animation: desktopPopoverIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .desktop-sidebar-item:hover,
+  .desktop-sidebar-brand:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+  }
+
+  .desktop-sidebar-item.active:hover {
+    background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+  }
+
+  .desktop-sidebar-add-btn:hover {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+  }
+}
+
+/* Compact Desktop Rail hover tooltips (769px–1099px, like Instagram medium desktop) */
+@media (min-width: 769px) and (max-width: 1099px) and (hover: hover) and (pointer: fine) {
+  .desktop-sidebar-item[data-tooltip]::after,
+  .desktop-sidebar-brand[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    background: var(--bg-secondary, #141414);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color-hover);
+    border-radius: 10px;
+    padding: 6px 11px;
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+    z-index: 2600;
+  }
+
+  .desktop-sidebar-item[data-tooltip]:hover::after,
+  .desktop-sidebar-brand[data-tooltip]:hover::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+/* Expanded Desktop Sidebar (>= 1100px, like Instagram full desktop) */
+@media (min-width: 1100px) {
+  :root {
+    --desktop-sidebar-width: 244px;
+  }
+
+  .desktop-sidebar-brand {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+
+  .desktop-sidebar-brand-name {
+    display: inline;
+  }
+
+  .desktop-sidebar-item {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .desktop-sidebar-label {
+    display: inline;
+  }
+
+  .desktop-sidebar-workspace {
+    display: flex;
   }
 }
 
