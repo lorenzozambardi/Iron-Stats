@@ -383,6 +383,72 @@ function FoldableEditor({
     syncExternalDoc(editorView, value);
   }, [value, editorView, syncExternalDoc]);
 
+  // Keep the focused caret visible when the mobile keyboard finishes shrinking the scroller or visualViewport.
+  useEffect(() => {
+    if (!editorView) return;
+
+    const scroller = editorView.scrollDOM;
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    let prevScrollerH = scroller.clientHeight;
+    let prevVvH = vv ? vv.height : (typeof window !== 'undefined' ? window.innerHeight : 0);
+    let rafId = null;
+
+    const ensureCursorVisible = () => {
+      rafId = null;
+      if (!editorView.hasFocus) return;
+      const { head } = editorView.state.selection.main;
+      const coords = editorView.coordsAtPos(head);
+      if (!coords) return;
+
+      const scrollerRect = scroller.getBoundingClientRect();
+      const visibleTop = vv ? Math.max(scrollerRect.top, vv.offsetTop) : scrollerRect.top;
+      const visibleBottom = vv ? Math.min(scrollerRect.bottom, vv.offsetTop + vv.height) : scrollerRect.bottom;
+      const margin = 16;
+
+      if (coords.bottom > visibleBottom - margin || coords.top < visibleTop + margin) {
+        editorView.dispatch({
+          effects: EditorView.scrollIntoView(head, { y: 'nearest', yMargin: margin })
+        });
+      }
+    };
+
+    const scheduleCheck = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(ensureCursorVisible);
+    };
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        const nextH = scroller.clientHeight;
+        if (nextH < prevScrollerH) {
+          scheduleCheck();
+        }
+        prevScrollerH = nextH;
+      });
+      ro.observe(scroller);
+    }
+
+    const handleVvResize = () => {
+      if (!vv) return;
+      const nextH = vv.height;
+      if (nextH < prevVvH) {
+        scheduleCheck();
+      }
+      prevVvH = nextH;
+    };
+
+    if (vv) {
+      vv.addEventListener('resize', handleVvResize);
+    }
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+      if (vv) vv.removeEventListener('resize', handleVvResize);
+    };
+  }, [editorView]);
+
   return (
     <div className="foldable-editor-root">
       <CodeMirror

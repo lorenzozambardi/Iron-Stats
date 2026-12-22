@@ -2527,6 +2527,8 @@ input::-webkit-list-button {
 
   /* Remove outer containers and reduce spacing */
   .app-container {
+    height: 100dvh;
+    max-height: 100dvh;
     padding: 0 !important;
     gap: 0 !important;
   }
@@ -2546,6 +2548,13 @@ input::-webkit-list-button {
   .editor-tab-workspace.has-editor-filters-open .foldable-editor-root .cm-content,
   .editor-tab-workspace.has-editor-filters-open .preview-container {
     padding-top: 8px !important;
+  }
+  /* Bottom nav is hidden while the virtual keyboard is open, so drop nav-clearance padding */
+  .app-container.keyboard-open .foldable-editor-root .cm-content {
+    padding-bottom: 24px !important;
+  }
+  .app-container.keyboard-open .editor-split-container.mode-split {
+    padding-bottom: 8px !important;
   }
   .db-tab-workspace {
     padding-top: 80px !important;

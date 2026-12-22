@@ -1826,7 +1826,7 @@ export default function App() {
   }, [scheduleDebouncedSave]);
 
   return (
-    <div className="app-container">
+    <div className={`app-container${isKeyboardOpen ? ' keyboard-open' : ''}`}>
       {/* Desktop Left Sidebar (Instagram-style, desktop only) */}
       {!isMobile && (
         <DesktopSidebar
