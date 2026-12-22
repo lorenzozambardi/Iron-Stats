@@ -31,6 +31,22 @@
   --color-fatigue: #f43f5e; /* Rose 500 */
   --color-local-fatigue: #fb7185; /* Rose 400 */
 
+  /* Editor typography & syntax tokens */
+  --editor-size-session: 1.5em;
+  --editor-size-heading: 1.25em;
+  --editor-color-text: var(--text-primary);
+  --editor-color-secondary: var(--text-secondary);
+  --editor-color-muted: var(--text-muted);
+  --editor-color-delimiter: var(--text-muted);
+  --editor-color-comment: var(--text-muted);
+  --editor-color-rest: var(--accent-secondary);
+  --editor-color-weight: var(--text-primary);
+  --editor-color-reps: var(--text-secondary);
+  --editor-color-partial: var(--color-volume);
+  --editor-color-assisted: var(--accent-secondary);
+  --editor-color-rpe: var(--color-effective-tut);
+  --editor-color-dropset: var(--color-fatigue);
+
 
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -414,6 +430,116 @@ h1, h2, h3, h4, h5, h6 {
   overflow-y: auto !important;
   overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch !important;
+}
+
+/* Logbook Editor Typography & Syntax Highlighting */
+.foldable-editor-root .cm-log-session {
+  font-size: var(--editor-size-session);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  color: var(--editor-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-heading {
+  font-size: var(--editor-size-heading);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  color: var(--editor-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-hash {
+  color: var(--editor-color-delimiter);
+  font-weight: 600;
+}
+
+.foldable-editor-root .cm-log-dates-header {
+  color: var(--editor-color-muted);
+  font-weight: 600;
+}
+
+.foldable-editor-root .cm-log-date {
+  color: var(--editor-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-override {
+  color: var(--editor-color-secondary);
+}
+
+.foldable-editor-root .cm-log-override-key {
+  color: var(--editor-color-muted);
+  font-weight: 600;
+}
+
+.foldable-editor-root .cm-log-exercise {
+  font-weight: 700;
+  color: var(--editor-color-text);
+}
+
+.foldable-editor-root .cm-log-exercise-name,
+.foldable-editor-root .cm-log-exercise-meta {
+  font-weight: 700;
+  color: var(--editor-color-text);
+}
+
+.foldable-editor-root .cm-log-exercise-rest {
+  font-weight: 700;
+  color: var(--editor-color-rest);
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-sep {
+  color: var(--editor-color-delimiter);
+}
+
+.foldable-editor-root .cm-log-set {
+  font-variant-numeric: tabular-nums;
+  color: var(--editor-color-reps);
+}
+
+.foldable-editor-root .cm-log-set-old {
+  color: var(--editor-color-muted);
+  font-style: italic;
+}
+
+.foldable-editor-root .cm-log-set-weight {
+  font-weight: 700;
+  color: var(--editor-color-weight);
+}
+
+.foldable-editor-root .cm-log-set-reps {
+  color: var(--editor-color-reps);
+}
+
+.foldable-editor-root .cm-log-set-partial {
+  color: var(--editor-color-partial);
+}
+
+.foldable-editor-root .cm-log-set-assisted {
+  color: var(--editor-color-assisted);
+}
+
+.foldable-editor-root .cm-log-set-rpe {
+  color: var(--editor-color-rpe);
+}
+
+.foldable-editor-root .cm-log-set-dropset-sep {
+  color: var(--editor-color-dropset);
+}
+
+.foldable-editor-root .cm-log-comment-line,
+.foldable-editor-root .cm-log-comment {
+  color: var(--editor-color-comment);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.foldable-editor-root .cm-log-frontmatter {
+  color: var(--editor-color-muted);
 }
 
 /* Quick Tools Bar */

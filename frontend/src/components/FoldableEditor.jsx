@@ -2,11 +2,12 @@
 import { memo, useMemo, useCallback, useRef, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { foldGutter } from '@codemirror/language';
-import { Transaction, RangeSetBuilder } from '@codemirror/state';
-import { EditorView, ViewPlugin, Decoration } from '@codemirror/view';
+import { Transaction } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { autocompletion } from '@codemirror/autocomplete';
 import { customFoldService } from './customFoldService';
 import { resolveImmediateSnippet } from './editorSnippets';
+import { createLogbookSyntaxExtension } from './logbookSyntax';
 import { isDateLine, isDatesHeader } from '../parser';
 import {
   SM_BENCH_ANGLE_MODEL,
@@ -24,7 +25,7 @@ const editorTheme = EditorView.theme({
     height: '100%',
     width: '100%',
     backgroundColor: 'transparent',
-    color: '#e5e5e5',
+    color: 'var(--editor-color-text)',
     fontFamily: 'inherit',
     fontSize: 'inherit'
   },
@@ -36,18 +37,12 @@ const editorTheme = EditorView.theme({
     WebkitOverflowScrolling: 'touch'
   },
   '.cm-content': {
-    caretColor: '#fff',
+    caretColor: 'var(--text-primary)',
     minHeight: '100%',
     padding: '14px 4px 120px 4px'
   },
   '.cm-line': {
     padding: '0 2px'
-  },
-  '.cm-rendered-heading': {
-    fontWeight: '700',
-    fontSize: '1.22em',
-    color: '#ffffff',
-    lineHeight: '1.5'
   },
   '&.cm-focused': {
     outline: 'none'
@@ -76,7 +71,7 @@ const editorTheme = EditorView.theme({
   '.cm-foldPlaceholder': {
     backgroundColor: 'transparent',
     border: 'none',
-    color: '#a3a3a3',
+    color: 'var(--editor-color-secondary)',
     padding: '0 4px',
     marginLeft: '4px',
     cursor: 'pointer',
@@ -128,48 +123,6 @@ const foldGutterExtension = foldGutter({
   }
 });
 
-const buildHeadingDecorations = (view) => {
-  const builder = new RangeSetBuilder();
-  const hasFocus = view.hasFocus;
-  const sel = view.state.selection.main;
-  const selFromLine = view.state.doc.lineAt(sel.from).number;
-  const selToLine = view.state.doc.lineAt(sel.to).number;
-
-  for (const { from, to } of view.visibleRanges) {
-    let pos = from;
-    while (pos <= to) {
-      const line = view.state.doc.lineAt(pos);
-      const match = line.text.match(/^(\s*#+\s*)/);
-      if (match) {
-        const isCursorOnLine = hasFocus && line.number >= selFromLine && line.number <= selToLine;
-        const hashEnd = line.from + match[1].length;
-        if (!isCursorOnLine && hashEnd < line.to) {
-          builder.add(line.from, line.from, Decoration.line({ class: 'cm-rendered-heading' }));
-          builder.add(line.from, hashEnd, Decoration.replace({}));
-        }
-      }
-      pos = line.to + 1;
-    }
-  }
-  return builder.finish();
-};
-
-const markdownHeadingPlugin = ViewPlugin.fromClass(
-  class {
-    constructor(view) {
-      this.decorations = buildHeadingDecorations(view);
-    }
-    update(update) {
-      if (update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged) {
-        this.decorations = buildHeadingDecorations(update.view);
-      }
-    }
-  },
-  {
-    decorations: (v) => v.decorations,
-  }
-);
-
 const BASIC_SETUP = {
   lineNumbers: false,
   foldGutter: false,
@@ -209,7 +162,8 @@ function FoldableEditor({
   value,
   onChange,
   exercisesDb = [],
-  onCursorLineChange
+  onCursorLineChange,
+  syntax = 'logbook'
 }) {
   const exercisesDbRef = useRef(exercisesDb);
   exercisesDbRef.current = exercisesDb;
@@ -312,10 +266,15 @@ function FoldableEditor({
     });
   }, []);
 
+  const syntaxExtension = useMemo(
+    () => createLogbookSyntaxExtension({ mode: syntax }),
+    [syntax]
+  );
+
   const extensions = useMemo(() => [
     customFoldService,
     foldGutterExtension,
-    markdownHeadingPlugin,
+    syntaxExtension,
     EditorView.lineWrapping,
     exerciseCompletion,
     editorTheme,
@@ -358,7 +317,7 @@ function FoldableEditor({
         }
       }
     })
-  ], [exerciseCompletion]);
+  ], [exerciseCompletion, syntaxExtension]);
 
   const handleChange = useCallback((val) => {
     if (isSyncingExternalRef.current) return;

@@ -2252,6 +2252,7 @@ export default function App() {
                           scheduleDebouncedProfileSave(newText);
                         }}
                         exercisesDb={[]}
+                        syntax="profile"
                       />
                     )
                   )}
