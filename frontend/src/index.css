@@ -31,28 +31,40 @@
   --color-fatigue: #f43f5e; /* Rose 500 */
   --color-local-fatigue: #fb7185; /* Rose 400 */
 
+  /* OneDark (warmer) palette from navarasu/onedark.nvim */
+  --onedark-fg: #a7aab0;
+  --onedark-purple: #bb70d2;
+  --onedark-green: #8fb573;
+  --onedark-orange: #c49060;
+  --onedark-blue: #57a5e5;
+  --onedark-yellow: #dbb671;
+  --onedark-cyan: #51a8b3;
+  --onedark-red: #de5d68;
+  --onedark-grey: #5a5b5e;
+  --onedark-light-grey: #818387;
+
   /* Editor typography & syntax tokens */
   --editor-size-session: 1.5em;
   --editor-size-heading: 1.25em;
-  --editor-color-session: #ffffff;
-  --editor-color-text: #f4f4f5;
-  --editor-color-exercise-name: #a5b4fc; /* Indigo 300 */
-  --editor-color-rest: #22d3ee; /* Cyan 400 */
-  --editor-color-tempo: #d8b4fe; /* Purple 300 */
-  --editor-color-exercise-meta: #a1a1aa; /* Zinc 400 */
-  --editor-color-weight: #6ee7b7; /* Emerald 300 */
-  --editor-color-reps: #f4f4f5; /* White */
-  --editor-color-rpe: #fde68a; /* Amber 200 */
-  --editor-color-intensity: #fda4af; /* Rose 300 */
+  --editor-color-session: var(--text-primary);
+  --editor-color-text: var(--onedark-fg);
+  --editor-color-exercise-name: var(--onedark-blue);
+  --editor-color-rest: var(--onedark-cyan);
+  --editor-color-tempo: var(--onedark-purple);
+  --editor-color-exercise-meta: var(--onedark-light-grey);
+  --editor-color-weight: var(--onedark-green);
+  --editor-color-reps: var(--onedark-fg);
+  --editor-color-rpe: var(--onedark-yellow);
+  --editor-color-intensity: var(--onedark-red);
   --editor-color-partial: var(--editor-color-intensity);
   --editor-color-assisted: var(--editor-color-intensity);
   --editor-color-dropset: var(--editor-color-intensity);
-  --editor-color-dates-header: #8b919c;
-  --editor-color-date: #727782;
-  --editor-color-secondary: #a1a1aa;
-  --editor-color-muted: #727782;
-  --editor-color-delimiter: #636975;
-  --editor-color-comment: #7c8798;
+  --editor-color-dates-header: var(--onedark-light-grey);
+  --editor-color-date: var(--onedark-light-grey);
+  --editor-color-secondary: var(--onedark-fg);
+  --editor-color-muted: var(--onedark-grey);
+  --editor-color-delimiter: var(--onedark-grey);
+  --editor-color-comment: var(--onedark-light-grey);
 
 
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
