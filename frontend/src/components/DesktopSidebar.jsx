@@ -84,6 +84,8 @@ export const DesktopSidebar = memo(({
     setShowNewProgramModal(true);
   };
 
+  const activeNavIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
+
   return (
     <>
       <aside className="desktop-sidebar" aria-label="Primary navigation">
@@ -111,6 +113,13 @@ export const DesktopSidebar = memo(({
         </button>
 
         <nav className="desktop-sidebar-nav" aria-label="Workspace sections">
+          {activeNavIndex >= 0 && (
+            <div
+              className="desktop-sidebar-nav-indicator"
+              aria-hidden="true"
+              style={{ transform: `translateY(${activeNavIndex * 52}px)` }}
+            />
+          )}
           {NAV_ITEMS.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -130,7 +139,7 @@ export const DesktopSidebar = memo(({
                 data-tooltip={label}
               >
                 <span className="desktop-sidebar-item-icon" aria-hidden="true">
-                  <Icon size={22} strokeWidth={isActive ? 2.35 : 1.75} />
+                  <Icon size={22} strokeWidth={2} />
                 </span>
                 <span className="desktop-sidebar-label">{label}</span>
               </button>
@@ -210,7 +219,7 @@ export const DesktopSidebar = memo(({
             data-tooltip="Settings"
           >
             <span className="desktop-sidebar-item-icon" aria-hidden="true" style={{ position: 'relative' }}>
-              <Settings size={22} strokeWidth={showDesktopSettings ? 2.35 : 1.75} />
+              <Settings size={22} strokeWidth={2} />
               {settingsProps.appUpdater?.updateAvailable && (
                 <span className="settings-btn-update-dot desktop-sidebar-update-dot" aria-label="Update available" />
               )}
