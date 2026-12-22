@@ -38,8 +38,8 @@
   --warm-ochre: #cbb26a;
   --warm-ember: #f08a35;
   --warm-terracotta: #e07a5f;
-  --warm-crimson: #df5a5b;
-  --warm-rose: #d3869b;
+  --warm-brick: #d6513e;
+  --warm-brass: #b59f4c;
   --warm-taupe: #a89984;
   --warm-umber: #928374;
   --warm-stone: #8c7d6b;
@@ -52,12 +52,12 @@
   --editor-color-text: var(--warm-cream);
   --editor-color-exercise-name: var(--warm-gold);
   --editor-color-rest: var(--warm-terracotta);
-  --editor-color-tempo: var(--warm-rose);
+  --editor-color-tempo: var(--warm-brass);
   --editor-color-exercise-meta: var(--warm-taupe);
   --editor-color-weight: var(--warm-ember);
   --editor-color-reps: var(--warm-cream);
   --editor-color-rpe: var(--warm-ochre);
-  --editor-color-intensity: var(--warm-crimson);
+  --editor-color-intensity: var(--warm-brick);
   --editor-color-partial: var(--editor-color-intensity);
   --editor-color-assisted: var(--editor-color-intensity);
   --editor-color-dropset: var(--editor-color-intensity);
