@@ -284,6 +284,21 @@ describe('logbookSyntax', () => {
       expect(decos.some((d) => d.spec.class === C.datesHeaderLine)).toBe(false);
     });
 
+    it('handles split visibleRanges landing on the same line without crashing', () => {
+      const doc = '# 1\nCable Cupping | 1\'30" | 1-1-2-0\n120.. 11+3, 110.. 10+3';
+      const state = EditorState.create({ doc });
+      const view = {
+        state,
+        hasFocus: false,
+        visibleRanges: [
+          { from: 0, to: 10 },
+          { from: 12, to: doc.length },
+        ],
+      };
+      const set = buildLogbookDecorations(view, 'logbook');
+      expect(set.size).toBeGreaterThan(0);
+    });
+
     it('creates valid CodeMirror extensions for logbook and profile modes', () => {
       expect(createLogbookSyntaxExtension({ mode: 'logbook' })).toBeDefined();
       expect(createLogbookSyntaxExtension({ mode: 'profile' })).toBeDefined();

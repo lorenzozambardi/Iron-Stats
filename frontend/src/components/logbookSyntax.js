@@ -404,10 +404,16 @@ export function buildLogbookDecorations(view, mode = 'logbook') {
   const isLogbook = mode === 'logbook';
   const classifications = isLogbook ? getDocClassifications(view.state.doc) : null;
 
+  let lastLineNum = 0;
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
     while (pos <= to) {
       const line = view.state.doc.lineAt(pos);
+      if (line.number <= lastLineNum) {
+        pos = line.to + 1;
+        continue;
+      }
+      lastLineNum = line.number;
       const isCursorOnLine = hasFocus && line.number >= selFromLine && line.number <= selToLine;
 
       if (!isLogbook) {
