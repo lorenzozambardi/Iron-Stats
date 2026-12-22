@@ -44,7 +44,7 @@
   --editor-color-reps: var(--text-primary);
   --editor-color-partial: var(--text-primary);
   --editor-color-assisted: var(--text-primary);
-  --editor-color-rpe: var(--color-effective-tut);
+  --editor-color-rpe: var(--text-primary);
   --editor-color-dropset: var(--color-fatigue);
 
 
