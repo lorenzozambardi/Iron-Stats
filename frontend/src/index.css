@@ -1566,6 +1566,51 @@ input::-webkit-list-button {
   min-height: 0;
 }
 
+/* Collapsible editor filter bar (CSS Grid 0fr -> 1fr avoids stale JS heights and clipped shadows) */
+.editor-filter-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 350ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 280ms ease,
+    margin-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.editor-filter-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-bottom: 12px;
+}
+.editor-filter-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  pointer-events: none;
+}
+.editor-filter-collapse.is-open .editor-filter-collapse-inner {
+  padding-bottom: 16px;
+  margin-bottom: -16px;
+}
+.editor-filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  margin: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  pointer-events: none;
+}
+.editor-filter-collapse.is-open .editor-filter-card {
+  pointer-events: auto;
+}
+
 .editor-control-bar {
   display: flex;
   justify-content: space-between;
@@ -2544,6 +2589,35 @@ input::-webkit-list-button {
   .foldable-editor-root .cm-content {
     padding-top: 84px !important;
     padding-bottom: 100px !important;
+  }
+  /* Anchor filter card below the fixed header pills and synchronize editor padding transitions */
+  .editor-tab-workspace {
+    position: relative;
+  }
+  .editor-filter-collapse {
+    position: absolute;
+    top: 72px;
+    left: 8px;
+    right: 8px;
+    z-index: 30;
+  }
+  .editor-filter-collapse.is-open {
+    margin-bottom: 0;
+  }
+  .editor-filter-card {
+    padding: 12px;
+  }
+  .editor-tab-workspace .editor-split-container {
+    box-sizing: border-box;
+    padding-top: 0;
+    transition: padding-top 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .editor-tab-workspace.has-editor-filters-open .editor-split-container {
+    padding-top: calc(72px + var(--editor-filter-height, 0px));
+  }
+  .editor-tab-workspace .foldable-editor-root .cm-content,
+  .editor-tab-workspace .preview-container {
+    transition: padding-top 350ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .editor-tab-workspace.has-editor-filters-open .foldable-editor-root .cm-content,
   .editor-tab-workspace.has-editor-filters-open .preview-container {

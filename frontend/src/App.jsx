@@ -821,7 +821,7 @@ export default function App() {
       ro.observe(el);
       return () => ro.disconnect();
     }
-  }, [isMobile, activeTab, editorType, editingProfileMd, editorFilterSession, editorFilterWeekFrom, editorFilterWeekTo]);
+  }, [isMobile, activeTab, editorType, editingProfileMd, editorFiltersOpen, editorFilterSession, editorFilterWeekFrom, editorFilterWeekTo]);
 
   // Exercise CRUD State
   const [showExerciseModal, setShowExerciseModal] = useState(false);
@@ -2111,7 +2111,10 @@ export default function App() {
           )}
           
           {(isMobile || activeTab === 'editor') && (
-          <div className={`editor-tab-workspace ${isManualLogbookMode && editorFiltersOpen ? 'has-editor-filters-open' : ''}`}>
+          <div
+            className={`editor-tab-workspace ${isManualLogbookMode && editorFiltersOpen ? 'has-editor-filters-open' : ''}`}
+            style={{ '--editor-filter-height': `${editorFilterHeight}px` }}
+          >
             {/* Editor Sub-Header */}
             <div className="editor-control-bar" style={editingProfileMd ? { justifyContent: 'flex-end' } : undefined}>
               {/* Edit Mode Toggles */}
@@ -2164,55 +2167,40 @@ export default function App() {
               </div>
             </div>
 
-            {/* Manual Editor Filter Bar (Session & Microcycles, smoothly expands/collapses) */}
+            {/* Manual Editor Filter Bar (Session & Microcycles, smoothly expands/collapses via CSS Grid) */}
             {isManualLogbookMode && (
-              <div style={{
-                height: editorFiltersOpen ? `${editorFilterHeight}px` : '0px',
-                opacity: editorFiltersOpen ? 1 : 0,
-                marginTop: isMobile && editorFiltersOpen ? '72px' : '0px',
-                marginBottom: '0px',
-                overflow: 'hidden',
-                borderRadius: 'var(--card-radius)',
-                willChange: 'height, opacity',
-                transition: 'height 350ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease, margin-top 350ms cubic-bezier(0.4, 0, 0.2, 1)',
-                pointerEvents: editorFiltersOpen ? 'auto' : 'none',
-                flexShrink: 0,
-              }}>
-                <div ref={editorFilterContentRef} style={{
-                  display: 'flex', flexDirection: 'column', gap: '12px',
-                  padding: isMobile ? '12px' : '14px 16px',
-                  margin: isMobile ? '0 8px' : 0,
-                  background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--card-radius)', boxShadow: 'var(--card-shadow)'
-                }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '18px' : '12px' }}>
-                    <LockWheelPicker
-                      label="Session"
-                      options={editorSessionWheelOptions}
-                      value={editorFilterSession}
-                      onChange={val => { setLocalFilteredEdit(null); setEditorFilterSession(val); }}
-                      itemWidth={38}
-                    />
-                    <DualWeekSlider
-                      label="Microcycles"
-                      weeks={editorWeeksList}
-                      fromVal={editorFilterWeekFrom}
-                      toVal={editorFilterWeekTo}
-                      onChange={(f, t) => { setLocalFilteredEdit(null); setEditorFilterWeekFrom(f); setEditorFilterWeekTo(t); }}
-                    />
-                  </div>
-                  {hasAnyEditorFilter && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
-                      <button
-                        type="button"
-                        className="btn"
-                        style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
-                        onClick={clearAllEditorFilters}
-                      >
-                        ✕ Clear Filters
-                      </button>
+              <div className={`editor-filter-collapse${editorFiltersOpen ? ' is-open' : ''}`}>
+                <div className="editor-filter-collapse-inner">
+                  <div ref={editorFilterContentRef} className="editor-filter-card">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '18px' : '12px' }}>
+                      <LockWheelPicker
+                        label="Session"
+                        options={editorSessionWheelOptions}
+                        value={editorFilterSession}
+                        onChange={val => { setLocalFilteredEdit(null); setEditorFilterSession(val); }}
+                        itemWidth={38}
+                      />
+                      <DualWeekSlider
+                        label="Microcycles"
+                        weeks={editorWeeksList}
+                        fromVal={editorFilterWeekFrom}
+                        toVal={editorFilterWeekTo}
+                        onChange={(f, t) => { setLocalFilteredEdit(null); setEditorFilterWeekFrom(f); setEditorFilterWeekTo(t); }}
+                      />
                     </div>
-                  )}
+                    {hasAnyEditorFilter && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
+                          onClick={clearAllEditorFilters}
+                        >
+                          ✕ Clear Filters
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
