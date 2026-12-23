@@ -73,22 +73,17 @@ const editorTheme = EditorView.theme({
     border: 'none',
     color: 'var(--editor-color-secondary)',
     padding: '0 4px',
-    marginLeft: '4px',
+    marginLeft: '2px',
     cursor: 'pointer',
     lineHeight: '1',
     display: 'inline-flex',
     alignItems: 'flex-end',
-    gap: '0.18em',
     verticalAlign: 'baseline'
   },
-  '.cm-foldPlaceholder-dot': {
-    width: '0.22em',
-    height: '0.22em',
-    borderRadius: '50%',
-    backgroundColor: 'currentColor',
-    display: 'inline-block',
+  '.cm-foldPlaceholder-svg': {
+    display: 'block',
     pointerEvents: 'none',
-    flexShrink: 0
+    overflow: 'visible'
   },
   '.cm-activeLine': {
     backgroundColor: 'rgba(255, 255, 255, 0.03)'
@@ -114,6 +109,8 @@ const editorTheme = EditorView.theme({
   }
 }, { dark: true });
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 const foldPlaceholderExtension = codeFolding({
   placeholderDOM: (view, onclick) => {
     const el = document.createElement('span');
@@ -121,11 +118,21 @@ const foldPlaceholderExtension = codeFolding({
     el.setAttribute('aria-label', view.state.phrase('folded code'));
     el.title = view.state.phrase('unfold');
     el.onclick = onclick;
-    for (let i = 0; i < 3; i++) {
-      const dot = document.createElement('span');
-      dot.className = 'cm-foldPlaceholder-dot';
-      el.appendChild(dot);
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'cm-foldPlaceholder-svg');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '4');
+    svg.setAttribute('viewBox', '0 0 15 4');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const cx of [2, 7.5, 13]) {
+      const circle = document.createElementNS(SVG_NS, 'circle');
+      circle.setAttribute('cx', String(cx));
+      circle.setAttribute('cy', '2');
+      circle.setAttribute('r', '1.5');
+      circle.setAttribute('fill', 'currentColor');
+      svg.appendChild(circle);
     }
+    el.appendChild(svg);
     return el;
   }
 });
