@@ -89,6 +89,28 @@ const pointsEqual = (a, b) => {
 
 const clonePoints = (pts) => (pts ? pts.map((p) => ({ x: p.x, y: p.y })) : null);
 
+const samplePolylineAtX = (pts, targetX) => {
+  if (!pts || pts.length === 0) return 0;
+  if (pts.length === 1 || targetX <= pts[0].x) return pts[0].y;
+  if (targetX >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (targetX >= a.x && targetX <= b.x) {
+      const span = b.x - a.x;
+      const frac = span > 0 ? (targetX - a.x) / span : 0;
+      return a.y + (b.y - a.y) * frac;
+    }
+  }
+  return pts[pts.length - 1].y;
+};
+
+const resamplePointsToTarget = (prevPts, targetPts) => {
+  if (!prevPts || prevPts.length === 0) return clonePoints(targetPts);
+  if (prevPts.length === targetPts.length) return clonePoints(prevPts);
+  return targetPts.map((pt) => ({ x: pt.x, y: samplePolylineAtX(prevPts, pt.x) }));
+};
+
 export const MetricSparkline = React.memo(({ values, compareValues, color, compareColor = 'var(--accent-secondary)', gradId, height = 58 }) => {
   const hasA = Boolean(values && values.length >= 2);
   const hasB = Boolean(compareValues && compareValues.length >= 2);
@@ -147,10 +169,12 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
 
     const prevA = currentPtsRef.current.a;
     const prevB = currentPtsRef.current.b;
-    const canMorphA = Boolean(targetPtsA && prevA && prevA.length === targetPtsA.length);
-    const canMorphB = Boolean(targetPtsB && prevB && prevB.length === targetPtsB.length);
-    const needsMorphA = canMorphA && !pointsEqual(prevA, targetPtsA);
-    const needsMorphB = canMorphB && !pointsEqual(prevB, targetPtsB);
+    const canMorphA = Boolean(targetPtsA && prevA && prevA.length >= 2);
+    const canMorphB = Boolean(targetPtsB && prevB && prevB.length >= 2);
+    const startA = canMorphA ? resamplePointsToTarget(prevA, targetPtsA) : clonePoints(targetPtsA);
+    const startB = canMorphB ? resamplePointsToTarget(prevB, targetPtsB) : clonePoints(targetPtsB);
+    const needsMorphA = canMorphA && !pointsEqual(startA, targetPtsA);
+    const needsMorphB = canMorphB && !pointsEqual(startB, targetPtsB);
 
     if (prefersReducedMotion() || (!needsMorphA && !needsMorphB)) {
       const nextA = clonePoints(targetPtsA);
@@ -160,8 +184,6 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
       return;
     }
 
-    const startA = canMorphA ? clonePoints(prevA) : clonePoints(targetPtsA);
-    const startB = canMorphB ? clonePoints(prevB) : clonePoints(targetPtsB);
     currentPtsRef.current = { a: clonePoints(startA), b: clonePoints(startB) };
     applyFrame(startA, startB);
 
