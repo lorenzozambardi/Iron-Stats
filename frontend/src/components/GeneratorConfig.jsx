@@ -150,6 +150,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
   const [expandedMacro, setExpandedMacro] = useState(null);
 
   useEffect(() => {
+    if (isMobile) return;
     fetch('/api/exercises')
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -177,7 +178,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         if (mountedRef.current) setMarkdownContent(text);
       })
       .catch(err => console.error("Failed to load Markdown", err));
-  }, []);
+  }, [isMobile]);
 
   // ===== EVENT HANDLERS =====
   const handleGenerate = async () => {

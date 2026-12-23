@@ -346,28 +346,38 @@ export default defineConfig({
   ],
   build: {
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          // Keep React in its own chunk so lazy vendor chunks (CodeMirror, Recharts, KaTeX) are not pulled
-          // onto the critical path just because they happen to host the shared React runtime.
-          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
-            return 'vendor-react';
-          }
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
-            return 'vendor-recharts';
-          }
-          if (id.includes('node_modules/@codemirror') || id.includes('node_modules/@uiw/react-codemirror')) {
-            return 'vendor-codemirror';
-          }
-          if (id.includes('node_modules/katex')) {
-            return 'vendor-katex';
-          }
-          if (id.includes('node_modules/lucide-react')) {
-            return 'vendor-icons';
-          }
-        }
-      }
-    }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-is|use-sync-external-store)[\\/]/,
+              priority: 40,
+            },
+            {
+              name: 'vendor-recharts',
+              test: /[\\/]node_modules[\\/](recharts|recharts-scale|d3-[^\\/]+|victory-vendor)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-codemirror',
+              test: /[\\/]node_modules[\\/](@codemirror|@uiw[\\/]react-codemirror|@lezer)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-katex',
+              test: /[\\/]node_modules[\\/]katex[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-icons',
+              test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+              priority: 30,
+            },
+          ],
+        },
+      },
+    },
   }
 })

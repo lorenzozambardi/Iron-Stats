@@ -166,6 +166,7 @@ export default function App() {
   }, []);
   const [exercisesDb, setExercisesDb] = useState([]);
   const [activeTab, setActiveTab] = useState('editor'); // Default to editor view
+  const [hasVisitedDashboard, setHasVisitedDashboard] = useState(false);
   const [selectedMetricDetail, setSelectedMetricDetail] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
@@ -562,6 +563,7 @@ export default function App() {
       const currentTab = tabOrder[index];
       if (activeTab !== currentTab) {
         dismissVirtualKeyboard(false);
+        if (currentTab === 'dashboard') setHasVisitedDashboard(true);
         setActiveTab(currentTab);
       }
       if (selectedMetricDetail && currentTab !== 'dashboard') {
@@ -721,6 +723,7 @@ export default function App() {
         if (scrollTabStateTimeoutRef.current) clearTimeout(scrollTabStateTimeoutRef.current);
         scrollTabStateTimeoutRef.current = setTimeout(() => {
           scrollTabStateTimeoutRef.current = null;
+          if (tabName === 'dashboard') setHasVisitedDashboard(true);
           setActiveTab(tabName);
         }, 0);
       }
@@ -2371,6 +2374,7 @@ export default function App() {
         </div>
 
         {/* DASHBOARD VIEW */}
+        {(isMobile || hasVisitedDashboard || activeTab === 'dashboard') ? (
         <Suspense fallback={<div className={`swipe-view ${activeTab === 'dashboard' ? 'active-desktop' : ''}`} id="view-dashboard" />}>
         <DashboardTab
           isMobile={isMobile}
@@ -2388,6 +2392,9 @@ export default function App() {
           dashboardPalette={dashboardPalette}
         />
         </Suspense>
+        ) : (
+          <div className="swipe-view" id="view-dashboard" />
+        )}
         {/* TAB CONTENT: EXERCISE DATABASE */}
         <DatabaseTab
           isMobile={isMobile}
@@ -2400,14 +2407,25 @@ export default function App() {
         />
         {/* TAB CONTENT: GENERATOR */}
         <div className={`swipe-view ${activeTab === 'generator' ? 'active-desktop' : ''}`} id="view-generator">
-          {(isMobile || activeTab === 'generator') && (
+          {isMobile ? (
+            <div
+              className="tab-workspace-flat"
+              style={{ height: 'calc(100vh - 80px)', padding: '20px' }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                <Bot size={48} color="var(--accent-primary)" style={{ marginBottom: '16px' }} />
+                <h2 style={{ color: 'var(--text-primary)', marginBottom: '12px' }}>Generator Mobile</h2>
+                <p>Work in progress...<br />Please use the desktop version for now.</p>
+              </div>
+            </div>
+          ) : activeTab === 'generator' && (
           <div
             className="tab-workspace-flat"
-            style={isMobile ? { height: 'calc(100vh - 80px)', padding: '20px' } : { height: '100%', padding: '20px 28px' }}
+            style={{ height: '100%', padding: '20px 28px' }}
           >
             <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '200px', color: 'var(--text-muted)' }}>Loading Generator...</div>}>
               <GeneratorConfig
-                isMobile={isMobile}
+                isMobile={false}
                 activeProfile={activeProfile}
                 onProgramCreated={(name) => {
                   setPrograms(prev => (prev.includes(name) ? prev : [...prev, name]));
