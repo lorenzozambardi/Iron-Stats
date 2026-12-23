@@ -9,12 +9,28 @@ const __dirname = path.dirname(__filename)
 const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'))
 const appVersion = String(process.env.APP_VERSION_NAME || packageJson.version || '1.0.0').trim().replace(/^v/i, '')
 
+// Android WebView and all modern browsers load woff2, so drop the redundant woff/ttf KaTeX font fallbacks
+// (~876 KB of dead assets that would otherwise be emitted and packaged into the APK).
+const katexWoff2OnlyPlugin = {
+  name: 'katex-woff2-only',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/node_modules[\\/]katex[\\/].*\.css(\?|$)/.test(id)) return null
+    const next = code.replace(
+      /(url\([^)]*\.woff2\)\s*format\(["']woff2["']\))(?:\s*,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\(["'](?:woff|truetype)["']\))+/g,
+      '$1'
+    )
+    return next === code ? null : { code: next, map: null }
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },
   plugins: [
+    katexWoff2OnlyPlugin,
     react(),
     {
       name: 'logbook-api',
@@ -333,6 +349,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Keep React in its own chunk so lazy vendor chunks (CodeMirror, Recharts, KaTeX) are not pulled
+          // onto the critical path just because they happen to host the shared React runtime.
+          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+            return 'vendor-react';
+          }
           if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
             return 'vendor-recharts';
           }

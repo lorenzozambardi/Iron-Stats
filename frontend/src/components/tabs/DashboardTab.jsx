@@ -431,34 +431,43 @@ const computeMuscleDistribution = (dataSource, activeWeeksArr, targetMacro, targ
   const targetWeekNum = hasWeekOverride ? parseInt(weekOverride, 10) : null;
   const allowedWeeks = hasWeekOverride ? null : new Set(activeWeeksArr);
 
-  dataSource.forEach(wEx => {
+  for (let ei = 0; ei < dataSource.length; ei++) {
+    const wEx = dataSource[ei];
     const ex = wEx.exercise_obj;
-    if (!ex) return;
-    wEx.weeks.forEach(wData => {
-      if (hasWeekOverride ? wData.week_num !== targetWeekNum : !allowedWeeks.has(wData.week_num)) return;
-      wData.sets.forEach(s => {
-        Object.entries(ex.muscles_distr).forEach(([subMuscle, distr]) => {
-          if (targetMacro !== 'all' && MUSCLES[subMuscle] !== targetMacro) return;
-          if (targetSub !== 'all' && subMuscle !== targetSub) return;
-          const macro = MUSCLES[subMuscle] || 'Other';
-          let metricValue = 0;
+    if (!ex || !ex.muscles_distr) continue;
+
+    let exMetricSum = 0;
+    for (let wi = 0; wi < wEx.weeks.length; wi++) {
+      const wData = wEx.weeks[wi];
+      if (hasWeekOverride ? wData.week_num !== targetWeekNum : !allowedWeeks.has(wData.week_num)) continue;
+      if (muscleMetric === 'sets') {
+        exMetricSum += wData.sets.length;
+      } else {
+        for (let si = 0; si < wData.sets.length; si++) {
+          const s = wData.sets[si];
           if (muscleMetric === 'effective') {
-            metricValue = s.effectiveReps || 0;
+            exMetricSum += s.effectiveReps || 0;
           } else if (muscleMetric === 'volume') {
-            metricValue = s.totalReps !== undefined ? s.totalReps : (s.base_reps + (s.assisted_reps || 0) * 0.5 + (s.partial_reps || 0) * 0.33);
-          } else if (muscleMetric === 'sets') {
-            metricValue = 1.0;
+            exMetricSum += s.totalReps !== undefined ? s.totalReps : (s.base_reps + (s.assisted_reps || 0) * 0.5 + (s.partial_reps || 0) * 0.33);
           }
-          const distrVal = typeof distr === 'number' ? distr : (distr?.magnitude || 0);
-          const vol = metricValue * distrVal;
-          if (!distributions[macro]) distributions[macro] = { total: 0, subMuscles: {} };
-          distributions[macro].total += vol;
-          if (!distributions[macro].subMuscles[subMuscle]) distributions[macro].subMuscles[subMuscle] = 0;
-          distributions[macro].subMuscles[subMuscle] += vol;
-        });
-      });
-    });
-  });
+        }
+      }
+    }
+    if (exMetricSum === 0) continue;
+
+    for (const subMuscle in ex.muscles_distr) {
+      const macro = MUSCLES[subMuscle] || 'Other';
+      if (targetMacro !== 'all' && macro !== targetMacro) continue;
+      if (targetSub !== 'all' && subMuscle !== targetSub) continue;
+      const distr = ex.muscles_distr[subMuscle];
+      const distrVal = typeof distr === 'number' ? distr : (distr?.magnitude || 0);
+      const vol = exMetricSum * distrVal;
+      if (!distributions[macro]) distributions[macro] = { total: 0, subMuscles: {} };
+      distributions[macro].total += vol;
+      if (!distributions[macro].subMuscles[subMuscle]) distributions[macro].subMuscles[subMuscle] = 0;
+      distributions[macro].subMuscles[subMuscle] += vol;
+    }
+  }
 
   return Object.entries(distributions).map(([macro, data]) => ({
     name: macro,
@@ -1259,6 +1268,15 @@ const DashboardTab = ({
     setSelectedMetricDetail('tension-profiles');
   }, [setSelectedMetricDetail]);
 
+  const handleOpenProfile = useCallback(() => {
+    setProfileOpen(true);
+  }, [setProfileOpen]);
+
+  const metricWeekNums = useMemo(
+    () => metricsByWeek.map((m) => m.weekNum),
+    [metricsByWeek]
+  );
+
   // Helper: delta label for compare mode
   const delta = (a, b) => {
     if (b === 0) return null;
@@ -1581,7 +1599,7 @@ const DashboardTab = ({
                   {/* ── Full-Width Profile Preview Card ── */}
                   <ProfilePreviewCard
                     profile={profile}
-                    onOpen={() => setProfileOpen(true)}
+                    onOpen={handleOpenProfile}
                   />
 
                   {/* ── Summary Cards ── */}
@@ -1894,7 +1912,7 @@ const DashboardTab = ({
                 metric={selectedMetricDetail}
                 series={sparkSeriesA[DETAIL_TO_SERIES_KEY[selectedMetricDetail]]}
                 compareSeries={compareMode ? sparkSeriesB[DETAIL_TO_SERIES_KEY[selectedMetricDetail]] : undefined}
-                weekNums={metricsByWeek.map((m) => m.weekNum)}
+                weekNums={metricWeekNums}
                 onBack={() => setSelectedMetricDetail(null)}
               />
             </React.Suspense>

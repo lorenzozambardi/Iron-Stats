@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { Settings, Target, BookOpen, Sliders, Activity, Scale, Play, Save, Bot } from 'lucide-react';
 import { MUSCLES } from '../parser';
 import { WorkoutSolver, calculateRest } from '../solver';
@@ -144,6 +145,7 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
 
   const [volumeDist, setVolumeDist] = useState(() => buildDefaultVolumeDist(defaultExercises));
   const volumeDistTouchedRef = useRef(false);
+  const loadedExercisesRef = useRef(null);
 
   const [expandedMacro, setExpandedMacro] = useState(null);
 
@@ -154,8 +156,12 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         return res.json();
       })
       .then(exs => {
-        if (mountedRef.current && !volumeDistTouchedRef.current && Array.isArray(exs) && exs.length > 0) {
-          setVolumeDist(buildDefaultVolumeDist(migrateLegacySmBenchExercises(exs)));
+        if (mountedRef.current && Array.isArray(exs) && exs.length > 0) {
+          const migrated = migrateLegacySmBenchExercises(exs);
+          loadedExercisesRef.current = migrated;
+          if (!volumeDistTouchedRef.current) {
+            setVolumeDist(buildDefaultVolumeDist(migrated));
+          }
         }
       })
       .catch(() => {
@@ -210,9 +216,13 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
         volume_dist: volumeDist
       };
 
-      const exRes = await fetch('/api/exercises');
-      if (!exRes.ok) throw new Error('Failed to load exercises database');
-      const exercises = migrateLegacySmBenchExercises(await exRes.json());
+      let exercises = loadedExercisesRef.current;
+      if (!exercises) {
+        const exRes = await fetch('/api/exercises');
+        if (!exRes.ok) throw new Error('Failed to load exercises database');
+        exercises = migrateLegacySmBenchExercises(await exRes.json());
+        loadedExercisesRef.current = exercises;
+      }
       if (shouldCancel()) return;
 
       // Allow the browser to render the "loading" state

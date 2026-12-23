@@ -459,13 +459,33 @@ export class WorkoutSolver {
             }
         });
 
-        // Pre-allocate evaluation buffers over all tracked/targeted muscles
+        // Pre-allocate evaluation buffers and invariant constants over all tracked/targeted muscles
         this.V_m_buffers = {};
         this.subVols = {};
+        this.distr_muscles_arr = Array.from(this.distr_muscles);
+        this.target_sub_vol_keys = Object.keys(this.target_sub_vol);
+        this.hasTargetDistr = this.target_sub_vol_keys.length > 0;
         this.distr_muscles.forEach(m => {
             this.V_m_buffers[m] = new Float64Array(this.resolution);
             this.subVols[m] = 0.0;
         });
+        this._exRestSec = new Map();
+        this.db.forEach(ex => {
+            this._exRestSec.set(ex.name, restSecondsFromFatigue(ex.fatigue));
+        });
+        this._uniqueExercises = new Set();
+        this._dayExercises = new Set();
+        this._dailyFatigue = new Float64Array(this.config.days);
+        this._dailyVol = new Float64Array(this.config.days);
+        const maxSetVol = this.config.max_reps + COEFF_PARTIAL * 6.0;
+        const maxDayVol = this.config.max_ex * this.config.max_sets * maxSetVol;
+        let maxExFat = 0.0;
+        for (let sIdx = 0; sIdx < this.config.max_sets; sIdx++) {
+            maxExFat += setSystemicFatigue(this.config.max_reps, 6, 10.0, this.max_ex_fatigue, sIdx, 60.0);
+        }
+        const maxDayFatigue = this.config.max_ex * maxExFat;
+        this._maxVarF = (maxDayFatigue * 0.5) * (maxDayFatigue * 0.5);
+        this._maxVarV = (maxDayVol * 0.5) * (maxDayVol * 0.5);
     }
 
     getRandomExercise() {
@@ -508,22 +528,26 @@ export class WorkoutSolver {
 
         const V_m = this.V_m_buffers;
         const subVols = this.subVols;
-        for (const m of this.distr_muscles) {
+        for (let i = 0; i < this.distr_muscles_arr.length; i++) {
+            const m = this.distr_muscles_arr[i];
             V_m[m].fill(0);
             subVols[m] = 0.0;
         }
 
-        const uniqueExercises = new Set();
+        const uniqueExercises = this._uniqueExercises;
+        uniqueExercises.clear();
+        const dayExercises = this._dayExercises;
         let totalExercises = 0;
         let penalty = 0.0;
 
-        const dailyFatigue = [];
-        const dailyVol = [];
+        const numDays = state.days.length;
+        const dailyFatigue = this._dailyFatigue.length === numDays ? this._dailyFatigue : (this._dailyFatigue = new Float64Array(numDays));
+        const dailyVol = this._dailyVol.length === numDays ? this._dailyVol : (this._dailyVol = new Float64Array(numDays));
 
-        for (let d = 0; d < state.days.length; d++) {
+        for (let d = 0; d < numDays; d++) {
             let dayFatigue = 0.0;
             let dayVol = 0.0;
-            const dayExercises = new Set();
+            dayExercises.clear();
 
             for (const schedEx of state.days[d]) {
                 const ex = schedEx.exercise;
@@ -537,7 +561,7 @@ export class WorkoutSolver {
 
                 let exFatigue = 0.0;
                 let exBaseReps = 0.0, exPartialReps = 0.0;
-                const exRestSec = restSecondsFromFatigue(ex.fatigue);
+                const exRestSec = this._exRestSec.get(ex.name) ?? restSecondsFromFatigue(ex.fatigue);
 
                 for (let sIdx = 0; sIdx < schedEx.sets.length; sIdx++) {
                     const s = schedEx.sets[sIdx];
@@ -584,15 +608,15 @@ export class WorkoutSolver {
                 dayFatigue += exFatigue;
             }
 
-            dailyFatigue.push(dayFatigue);
-            dailyVol.push(dayVol);
+            dailyFatigue[d] = dayFatigue;
+            dailyVol[d] = dayVol;
         }
 
         // 1. Curve Error (weighted by target_sub_vol when set, or active ROM volume W_m otherwise)
         let E_curve = 0.0;
         let totalSubVol = 0.0;
         for (const m in subVols) totalSubVol += subVols[m];
-        const hasTargetDistr = Object.keys(this.target_sub_vol).length > 0;
+        const hasTargetDistr = this.hasTargetDistr;
 
         if (hasTargetDistr) {
             for (const m in this.target_sub_vol) {
@@ -690,31 +714,27 @@ export class WorkoutSolver {
 
         // 6. Balance Error
         let E_balance = 0.0;
-        if (dailyFatigue.length > 1) {
-            const maxSetVol = this.config.max_reps + COEFF_PARTIAL * 6.0;
-            const maxDayVol = this.config.max_ex * this.config.max_sets * maxSetVol;
-            let maxExFat = 0.0;
-            for (let sIdx = 0; sIdx < this.config.max_sets; sIdx++) {
-                maxExFat += setSystemicFatigue(this.config.max_reps, 6, 10.0, this.max_ex_fatigue, sIdx, 60.0);
+        if (numDays > 1) {
+            let sumF = 0.0;
+            let sumV = 0.0;
+            for (let d = 0; d < numDays; d++) {
+                sumF += dailyFatigue[d];
+                sumV += dailyVol[d];
             }
-            const maxDayFatigue = this.config.max_ex * maxExFat;
-            const maxVarF = (maxDayFatigue * 0.5) * (maxDayFatigue * 0.5);
-            
-            const meanF = dailyFatigue.reduce((a, b) => a + b, 0) / dailyFatigue.length;
-            const varFatigue = dailyFatigue.reduce((a, b) => {
-                const d = b - meanF;
-                return a + d * d;
-            }, 0) / dailyFatigue.length;
-            const normVarF = maxVarF > 0 ? varFatigue / maxVarF : 0.0;
-
-            const maxVarV = (maxDayVol * 0.5) * (maxDayVol * 0.5);
-            
-            const meanV = dailyVol.reduce((a, b) => a + b, 0) / dailyVol.length;
-            const varVol = dailyVol.reduce((a, b) => {
-                const d = b - meanV;
-                return a + d * d;
-            }, 0) / dailyVol.length;
-            const normVarV = maxVarV > 0 ? varVol / maxVarV : 0.0;
+            const meanF = sumF / numDays;
+            const meanV = sumV / numDays;
+            let varF = 0.0;
+            let varV = 0.0;
+            for (let d = 0; d < numDays; d++) {
+                const df = dailyFatigue[d] - meanF;
+                varF += df * df;
+                const dv = dailyVol[d] - meanV;
+                varV += dv * dv;
+            }
+            varF /= numDays;
+            varV /= numDays;
+            const normVarF = this._maxVarF > 0 ? varF / this._maxVarF : 0.0;
+            const normVarV = this._maxVarV > 0 ? varV / this._maxVarV : 0.0;
 
             E_balance = (normVarF + normVarV) * 0.5;
         }
@@ -800,8 +820,14 @@ export class WorkoutSolver {
         } else if (mType === 'swap_ex') {
             const idx = randomInt(0, day.length - 1);
             const currentExName = day[idx].exercise.name;
-            const candidates = this.db.filter(e => e.name !== currentExName);
-            const chosenEx = candidates.length > 0 ? randomChoice(candidates) : this.getRandomExercise();
+            let chosenEx = this.getRandomExercise();
+            for (let tries = 0; tries < 8 && chosenEx.name === currentExName; tries++) {
+                chosenEx = this.getRandomExercise();
+            }
+            if (chosenEx.name === currentExName) {
+                const candidates = this.db.filter(e => e.name !== currentExName);
+                if (candidates.length > 0) chosenEx = randomChoice(candidates);
+            }
             const newEx = new ScheduledExercise(chosenEx);
             newEx.sets = day[idx].sets.map(s => s.clone());
             day[idx] = newEx;

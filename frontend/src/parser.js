@@ -35,16 +35,39 @@ export function isDatesHeader(line) {
  * Parses DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD into ISO YYYY-MM-DD.
  * Returns null for invalid dates or '-' placeholder.
  */
+const DATE_DMY_RE = /^(\d{2})[-/](\d{2})[-/](\d{4})$/;
+const DATE_YMD_RE = /^(\d{4})[-/](\d{2})[-/](\d{2})$/;
+const CLEAN_NAME_REGEX = /(?:\b\d+s\b|\b\d+'\d*"|\b\d+"|\b(?:ultime|mezze|reps?|fermo|su|cheattate|dds|ds|macch|fullrom|cluster|set|bw|focus|contrazione|last|half|pause|down|up|cheated|machine|contraction)\b|(?<!\p{L})giù(?!\p{L}))/giu;
+const exerciseLookupCache = new WeakMap();
+const stretchFractionCache = new WeakMap();
+
+const getExerciseLookupMaps = (exercises) => {
+  let cached = exerciseLookupCache.get(exercises);
+  if (cached) return cached;
+  const byLowerName = new Map();
+  const byExactName = new Map();
+  for (let i = 0; i < exercises.length; i++) {
+    const ex = exercises[i];
+    if (!ex || typeof ex.name !== 'string') continue;
+    if (!byExactName.has(ex.name)) byExactName.set(ex.name, ex);
+    const lower = ex.name.toLowerCase();
+    if (!byLowerName.has(lower)) byLowerName.set(lower, ex);
+  }
+  cached = { byLowerName, byExactName };
+  exerciseLookupCache.set(exercises, cached);
+  return cached;
+};
+
 export function parseDateTokenToISO(raw) {
   if (typeof raw !== 'string') return null;
   const s = raw.trim();
-  if (!s || s === '-') return null;
+  if (s.length < 10 || s.length > 10) return null;
 
   let y;
   let m;
   let d;
-  const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-  const ymd = s.match(/^(\d{4})[-/](\d{2})[-/](\d{2})$/);
+  const dmy = s.match(DATE_DMY_RE);
+  const ymd = dmy ? null : s.match(DATE_YMD_RE);
   if (dmy) {
     d = parseInt(dmy[1], 10);
     m = parseInt(dmy[2], 10);
@@ -397,26 +420,24 @@ const HARD_MAP_PATTERNS = SORTED_HARD_MAP_KEYS.map((key) => {
 export function matchExercise(rawName, exercises) {
   const namePart = rawName.split('|')[0];
   const rawLower = namePart.trim().toLowerCase();
+  const { byLowerName, byExactName } = getExerciseLookupMaps(exercises);
 
-  for (const ex of exercises) {
-    if (ex.name.toLowerCase() === rawLower) {
-      return ex;
-    }
+  const exactLowerMatch = byLowerName.get(rawLower);
+  if (exactLowerMatch) {
+    return exactLowerMatch;
   }
 
-  const cleanRegex = /(?:\b\d+s\b|\b\d+'\d*"|\b\d+"|\b(?:ultime|mezze|reps?|fermo|su|cheattate|dds|ds|macch|fullrom|cluster|set|bw|focus|contrazione|last|half|pause|down|up|cheated|machine|contraction)\b|(?<!\p{L})giù(?!\p{L}))/giu;
   const rawClean = namePart
-    .replace(cleanRegex, '')
+    .replace(CLEAN_NAME_REGEX, '')
     .replace(/\|/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase()
     .trim();
 
   // Try exact match after cleaning noise tags (before HARD_MAP so e.g. "Stiff Leg Deadlift 2s" or "Flat Barbell Bench 2s" resolves accurately)
-  for (const ex of exercises) {
-    if (ex.name.toLowerCase() === rawClean) {
-      return ex;
-    }
+  const cleanMatch = byLowerName.get(rawClean);
+  if (cleanMatch) {
+    return cleanMatch;
   }
 
   // Dynamic parametric resolution for Smith Machine Bench across any integer angle [-30, 90]
@@ -431,14 +452,14 @@ export function matchExercise(rawName, exercises) {
   // Word-boundary HARD_MAP match on rawLower, then rawClean
   for (const { key, regex } of HARD_MAP_PATTERNS) {
     if (regex.test(rawLower)) {
-      const target = exercises.find(e => e.name === HARD_MAP[key]);
+      const target = byExactName.get(HARD_MAP[key]);
       if (target) return target;
     }
   }
 
   for (const { key, regex } of HARD_MAP_PATTERNS) {
     if (regex.test(rawClean)) {
-      const target = exercises.find(e => e.name === HARD_MAP[key]);
+      const target = byExactName.get(HARD_MAP[key]);
       if (target) return target;
     }
   }
@@ -635,6 +656,11 @@ export function computeEffectiveTut(tuts, baseReps, rpe) {
  */
 export function computeExerciseStretchFraction(exObj, xCut = 0.3333) {
   if (!exObj || !exObj.muscles_distr) return 0.3333;
+  const isDefaultCut = xCut === 0.3333;
+  if (isDefaultCut) {
+    const cached = stretchFractionCache.get(exObj);
+    if (cached !== undefined) return cached;
+  }
   let weighted = 0.0;
   let totalMag = 0.0;
   for (const prof of Object.values(exObj.muscles_distr)) {
@@ -659,7 +685,11 @@ export function computeExerciseStretchFraction(exObj, xCut = 0.3333) {
       totalMag += prof;
     }
   }
-  return totalMag > 0.0 ? weighted / totalMag : 0.3333;
+  const result = totalMag > 0.0 ? weighted / totalMag : 0.3333;
+  if (isDefaultCut) {
+    stretchFractionCache.set(exObj, result);
+  }
+  return result;
 }
 
 /**
@@ -1127,19 +1157,20 @@ const getMagnitude = (val) => {
 };
 
 function resolveExerciseDistrSum(ex, targetMacro, targetSub) {
-  if (targetMacro) {
-    const hasMacro = Object.keys(ex.muscles_distr).some(sub => MUSCLES[sub] === targetMacro);
-    if (!hasMacro) return null;
-  }
-  if (targetSub && !(targetSub in ex.muscles_distr)) return null;
-
+  const distr = ex.muscles_distr;
   if (targetSub) {
-    return getMagnitude(ex.muscles_distr[targetSub]);
+    return targetSub in distr ? getMagnitude(distr[targetSub]) : null;
   }
   if (targetMacro) {
-    return Object.entries(ex.muscles_distr)
-      .filter(([sub]) => MUSCLES[sub] === targetMacro)
-      .reduce((sum, [, val]) => sum + getMagnitude(val), 0.0);
+    let found = false;
+    let sum = 0.0;
+    for (const sub in distr) {
+      if (MUSCLES[sub] === targetMacro) {
+        found = true;
+        sum += getMagnitude(distr[sub]);
+      }
+    }
+    return found ? sum : null;
   }
   return 1.0;
 }

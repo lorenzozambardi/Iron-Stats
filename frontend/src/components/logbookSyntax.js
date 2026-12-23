@@ -496,14 +496,39 @@ export function buildLogbookDecorations(view, mode = 'logbook') {
  * Pass `{ mode: 'profile' }` to only apply markdown heading styling (e.g. for profile.md).
  */
 export function createLogbookSyntaxExtension({ mode = 'logbook' } = {}) {
+  const selectionTouchesHeading = (state, classifications) => {
+    const sel = state.selection.main;
+    const fromLine = state.doc.lineAt(sel.from).number;
+    const toLine = state.doc.lineAt(sel.to).number;
+    for (let ln = fromLine; ln <= toLine; ln++) {
+      if (mode === 'logbook') {
+        const kind = classifications[ln - 1]?.kind;
+        if (kind === 'session' || kind === 'heading') return true;
+      } else if (HEADING_RE.test(state.doc.line(ln).text)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   return ViewPlugin.fromClass(
     class {
       constructor(view) {
         this.decorations = buildLogbookDecorations(view, mode);
       }
       update(update) {
-        if (update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged) {
+        if (update.docChanged || update.viewportChanged) {
           this.decorations = buildLogbookDecorations(update.view, mode);
+          return;
+        }
+        if (update.selectionSet || update.focusChanged) {
+          const classifications = mode === 'logbook' ? getDocClassifications(update.state.doc) : null;
+          if (
+            selectionTouchesHeading(update.startState, classifications) ||
+            selectionTouchesHeading(update.state, classifications)
+          ) {
+            this.decorations = buildLogbookDecorations(update.view, mode);
+          }
         }
       }
     },

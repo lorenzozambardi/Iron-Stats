@@ -2,10 +2,24 @@ import React, { useMemo, useState } from 'react';
 
 const DEFAULT_DURATION_MS = 320;
 const DIGIT_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const numberFormatterCache = new Map();
+
+const getNumberFormatter = (formatOptions) => {
+  const key = formatOptions ? JSON.stringify(formatOptions) : '';
+  let formatter = numberFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(undefined, formatOptions);
+    if (numberFormatterCache.size >= 32) {
+      numberFormatterCache.clear();
+    }
+    numberFormatterCache.set(key, formatter);
+  }
+  return formatter;
+};
 
 const toTokenList = (num, formatOptions) => {
   const safe = Number.isFinite(num) ? (Object.is(num, -0) ? 0 : num) : 0;
-  const parts = new Intl.NumberFormat(undefined, formatOptions).formatToParts(safe);
+  const parts = getNumberFormatter(formatOptions).formatToParts(safe);
 
   // Count total integer digits and group positions from the right so place values stay paired across magnitude shifts
   const intChars = [];
@@ -71,7 +85,10 @@ const toTokenList = (num, formatOptions) => {
     }
   }
 
-  const plainText = new Intl.NumberFormat(undefined, formatOptions).format(safe);
+  let plainText = '';
+  for (let i = 0; i < parts.length; i++) {
+    plainText += parts[i].value;
+  }
   return { tokens, plainText };
 };
 

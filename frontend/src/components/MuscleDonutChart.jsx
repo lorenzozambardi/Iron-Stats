@@ -542,7 +542,7 @@ const SingleDonut = ({
   }, [targetState, cx, cy, rIn, rOut]);
 
   const { arcs, labels, total, fadeOpacity, progress } = renderState;
-  const liveValueByName = new Map(arcs.map((a) => [a.name, a]));
+  const liveValueByName = useMemo(() => new Map(arcs.map((a) => [a.name, a])), [arcs]);
   const activeSlice = hoveredName !== null ? (labels.find((s) => s.name === hoveredName) || null) : null;
   const activeLive = activeSlice ? (liveValueByName.get(activeSlice.name) || activeSlice) : null;
 

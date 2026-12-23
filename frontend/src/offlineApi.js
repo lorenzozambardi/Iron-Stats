@@ -1,7 +1,19 @@
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { registerPlugin, Capacitor } from '@capacitor/core';
-import defaultExercises from './defaultExercises.json';
 import { defaultLogbook } from './defaultLogbook.js';
+
+let defaultExercisesPromise = null;
+const loadDefaultExercises = () => {
+  if (!defaultExercisesPromise) {
+    defaultExercisesPromise = import('./defaultExercises.json').then(m => m.default);
+  }
+  return defaultExercisesPromise;
+};
+
+let cachedProfileScope = null;
+const invalidateProfileScopeCache = () => {
+  cachedProfileScope = null;
+};
 
 const originalFetch = window.fetch;
 
@@ -25,6 +37,7 @@ export function getStorageConfig() {
 }
 
 export function setStorageConfig(dirType, subfolder) {
+  invalidateProfileScopeCache();
   localStorage.setItem('logbook_directory_type', dirType);
   localStorage.setItem('logbook_subfolder', subfolder);
   if (dirType !== 'custom') {
@@ -35,6 +48,7 @@ export function setStorageConfig(dirType, subfolder) {
 
 // Launch the native folder picker; saves the chosen URI and reloads the page.
 export async function pickDirectory() {
+  invalidateProfileScopeCache();
   const result = await FolderPicker.pickDirectory();
   localStorage.setItem('logbook_directory_type',    'custom');
   localStorage.setItem('logbook_saf_uri',           result.uri);
@@ -158,35 +172,43 @@ window.fetch = async (input, init) => {
   };
 
   const resolveProfileScope = async (rawProfile) => {
+    const cacheKey = `${dirType}|${safUri || ''}|${subfolder}|${sanitizeLogbookName(rawProfile)}`;
+    if (cachedProfileScope && cachedProfileScope.key === cacheKey) {
+      return cachedProfileScope.value;
+    }
+
     const profiles = await getAvailableProfiles();
     const requested = sanitizeLogbookName(rawProfile);
     const selected = requested && profiles.includes(requested)
       ? requested
       : (profiles.includes('Lorenzo') ? 'Lorenzo' : (profiles[0] || ''));
 
+    let scope;
     if (selected) {
       let hasProgramsSubdir = false;
       try {
         const { directories } = await listDir(selected);
         hasProgramsSubdir = directories.includes('Programs');
       } catch { /* ignore */ }
-      return {
+      scope = {
         profileName: selected,
         profilePath: `${selected}/profile.md`,
         programsDir: hasProgramsSubdir ? `${selected}/Programs` : selected,
       };
+    } else {
+      let hasProgramsSubdir = false;
+      try {
+        const { directories } = await listDir('');
+        hasProgramsSubdir = directories.includes('Programs');
+      } catch { /* ignore */ }
+      scope = {
+        profileName: '',
+        profilePath: 'profile.md',
+        programsDir: hasProgramsSubdir ? 'Programs' : '',
+      };
     }
-
-    let hasProgramsSubdir = false;
-    try {
-      const { directories } = await listDir('');
-      hasProgramsSubdir = directories.includes('Programs');
-    } catch { /* ignore */ }
-    return {
-      profileName: '',
-      profilePath: 'profile.md',
-      programsDir: hasProgramsSubdir ? 'Programs' : '',
-    };
+    cachedProfileScope = { key: cacheKey, value: scope };
+    return scope;
   };
 
   const joinRel = (base, leaf) => (base ? `${base}/${leaf}` : leaf);
@@ -220,6 +242,7 @@ window.fetch = async (input, init) => {
   if (urlObj.pathname === '/api/exercises/reset') {
     if (method === 'POST') {
       try {
+        const defaultExercises = await loadDefaultExercises();
         if (isCustom) {
           await FolderPicker.writeFile({ uri: safUri, filename: 'exercises_v6.json', data: JSON.stringify(defaultExercises) });
         } else {
@@ -246,6 +269,7 @@ window.fetch = async (input, init) => {
         }
         return new Response(raw, { status: 200, headers: { 'Content-Type': 'application/json' } });
       } catch {
+        const defaultExercises = await loadDefaultExercises();
         return new Response(JSON.stringify(defaultExercises), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
     } else if (method === 'POST') {

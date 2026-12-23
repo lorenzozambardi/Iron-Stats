@@ -911,7 +911,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
   }, [logbookText]);
 
   const overrideLines = useMemo(() => {
-    if (!logbookText) return [];
+    if (!logbookText || !logbookText.toLowerCase().includes('override:')) return [];
     return logbookText
       .split('\n')
       .map(l => l.trim())

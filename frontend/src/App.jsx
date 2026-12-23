@@ -1,5 +1,4 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense, startTransition, useOptimistic } from 'react';
-import 'katex/dist/katex.min.css';
 import {
   Save,
   BarChart3,
@@ -36,7 +35,8 @@ import { App as CapacitorApp } from '@capacitor/app';
 import LogbookPreview from './components/LogbookPreview';
 const GeneratorConfig = lazy(() => import('./components/GeneratorConfig'));
 import DatabaseTab from './components/tabs/DatabaseTab';
-import DashboardTab from './components/tabs/DashboardTab';
+const loadDashboardTab = () => import('./components/tabs/DashboardTab');
+const DashboardTab = lazy(loadDashboardTab);
 import StopwatchTab from './components/tabs/StopwatchTab';
 import EasyEditor from './components/EasyEditor';
 import ProfileEasyEditor from './components/ProfileEasyEditor';
@@ -981,19 +981,17 @@ export default function App() {
           setSyncStatus('syncing');
           setSyncError('');
         }
-        return fetch('/api/exercises');
+        return Promise.all([
+          fetch('/api/exercises').then(res => {
+            if (!res.ok) throw new Error('Failed to load exercises database');
+            return res.json();
+          }),
+          fetch('/api/profiles').then(r => (r.ok ? r.json() : [])).catch(() => []),
+        ]);
       })
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to load exercises database');
-        return res.json();
-      })
-      .then(exs => {
+      .then(async ([exs, profs]) => {
         if (reqId !== loadRequestIdRef.current) return null;
         setExercisesDb(migrateLegacySmBenchExercises(exs));
-        return fetch('/api/profiles').then(r => (r.ok ? r.json() : [])).catch(() => []);
-      })
-      .then(async (profs) => {
-        if (profs === null || reqId !== loadRequestIdRef.current) return null;
         const profileList = Array.isArray(profs) ? profs : [];
         setProfiles(profileList);
         const savedProfile = getActiveProfileName();
@@ -1003,11 +1001,14 @@ export default function App() {
         activeProfileRef.current = resolvedProfile;
         setActiveProfile(resolvedProfile);
         setActiveProfileName(resolvedProfile);
-        const loadedProfile = await loadProfileFromFile(resolvedProfile);
+        const query = resolvedProfile ? `?profile=${encodeURIComponent(resolvedProfile)}` : '';
+        const [loadedProfile, programsRes] = await Promise.all([
+          loadProfileFromFile(resolvedProfile),
+          fetch(`/api/programs${query}`),
+        ]);
         if (reqId !== loadRequestIdRef.current) return null;
         window.dispatchEvent(new CustomEvent('profile-updated', { detail: loadedProfile }));
-        const query = resolvedProfile ? `?profile=${encodeURIComponent(resolvedProfile)}` : '';
-        return fetch(`/api/programs${query}`);
+        return programsRes;
       })
       .then(res => {
         if (!res || reqId !== loadRequestIdRef.current) return null;
@@ -1074,10 +1075,13 @@ export default function App() {
   }, [debouncedLogbookText, exercisesDb]);
 
   const isManualLogbookMode = !editingProfileMd && editorType !== 'easy';
+  const editorWeekRangeLabel = formatWeekRangeLabel(editorFilterWeekFrom, editorFilterWeekTo);
+  const hasAnyEditorFilter = editorFilterSession !== 'all' || editorWeekRangeLabel !== null;
+  const shouldParseEditorFilterMeta = isManualLogbookMode && (editorFiltersOpen || hasAnyEditorFilter);
 
   const editorFilterMeta = useMemo(
-    () => (isManualLogbookMode ? getLogbookFilterMeta(logbookText) : { sessions: [], getWeeksForSession: () => [] }),
-    [isManualLogbookMode, logbookText]
+    () => (shouldParseEditorFilterMeta ? getLogbookFilterMeta(logbookText) : { sessions: [], getWeeksForSession: () => [] }),
+    [shouldParseEditorFilterMeta, logbookText]
   );
 
   const editorSessionsList = editorFilterMeta.sessions;
@@ -1092,8 +1096,10 @@ export default function App() {
     ...editorSessionsList.map(s => ({ value: String(s), label: `S${s}` }))
   ], [editorSessionsList]);
 
-  const editorWeekRangeLabel = formatWeekRangeLabel(editorFilterWeekFrom, editorFilterWeekTo);
-  const hasAnyEditorFilter = editorFilterSession !== 'all' || editorWeekRangeLabel !== null;
+  const parsedProfileEasyData = useMemo(
+    () => (editingProfileMd && editorType === 'easy' ? parseProfileMarkdown(profileMdText) : null),
+    [editingProfileMd, editorType, profileMdText]
+  );
 
   const editorFilterSummary = useMemo(() => {
     const parts = [];
@@ -2295,7 +2301,7 @@ export default function App() {
                     editorType === 'easy' ? (
                       <ProfileEasyEditor
                         key={activeProfile}
-                        profile={parseProfileMarkdown(profileMdText)}
+                        profile={parsedProfileEasyData}
                         dateFormat={dateFormat}
                         onChange={(nextProfile) => {
                           const nextMd = serializeProfileToMarkdown(nextProfile);
@@ -2365,6 +2371,7 @@ export default function App() {
         </div>
 
         {/* DASHBOARD VIEW */}
+        <Suspense fallback={<div className={`swipe-view ${activeTab === 'dashboard' ? 'active-desktop' : ''}`} id="view-dashboard" />}>
         <DashboardTab
           isMobile={isMobile}
           activeTab={activeTab}
@@ -2380,6 +2387,7 @@ export default function App() {
           activeProfile={activeProfile}
           dashboardPalette={dashboardPalette}
         />
+        </Suspense>
         {/* TAB CONTENT: EXERCISE DATABASE */}
         <DatabaseTab
           isMobile={isMobile}
