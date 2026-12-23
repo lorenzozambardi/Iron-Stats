@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { easeOutCubic } from './helpers';
 
 const DONUT_MORPH_MS = 260;
+const DONUT_NUMBER_FMT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
 const WARM_SLICE_COLORS = [
   '#e8bc84', // Honey
@@ -624,7 +625,7 @@ const SingleDonut = ({
             const isHovered = activeSlice?.name === s.name;
             const isDimmed = activeSlice !== null && !isHovered;
             const live = liveValueByName.get(s.name) || s;
-            const formattedVal = live.value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+            const formattedVal = DONUT_NUMBER_FMT.format(live.value);
             return (
               <g
                 key={`label-${s.name}`}
@@ -686,7 +687,7 @@ const SingleDonut = ({
                 fontWeight="700"
                 fontFamily="var(--font-display)"
               >
-                {activeLive.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                {DONUT_NUMBER_FMT.format(activeLive.value)}
               </text>
               <text
                 x={cx}
@@ -710,7 +711,7 @@ const SingleDonut = ({
                 fontWeight="700"
                 fontFamily="var(--font-display)"
               >
-                {total.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                {DONUT_NUMBER_FMT.format(total)}
               </text>
               <text
                 x={cx}

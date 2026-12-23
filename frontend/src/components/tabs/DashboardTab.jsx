@@ -256,6 +256,9 @@ const useAnimatedTensionCurves = (cumulativeCurveData, topMuscles, seriesColors)
 
     const fromMaxY = fromFrame.maxY;
     const toMaxY = targetFrame.maxY;
+    for (let i = 0; i < tracks.length; i++) {
+      tracks[i].buf = new Float64Array(targetLen);
+    }
     const startTime = performance.now();
 
     const tick = (now) => {
@@ -269,7 +272,7 @@ const useAnimatedTensionCurves = (cumulativeCurveData, topMuscles, seriesColors)
       const eased = easeOutCubic(rawT);
       const curMaxY = fromMaxY + (toMaxY - fromMaxY) * eased;
       const nextSeries = tracks.map((tr) => {
-        const vals = new Float64Array(targetLen);
+        const vals = tr.buf;
         for (let i = 0; i < targetLen; i++) {
           vals[i] = tr.fromValues[i] + (tr.toValues[i] - tr.fromValues[i]) * eased;
         }

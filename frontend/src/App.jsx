@@ -142,6 +142,14 @@ export default function App() {
   // Data State
   const [logbookText, setLogbookText] = useState('');
   const [debouncedLogbookText, setDebouncedLogbookText] = useState('');
+  const [syncedParseText, setSyncedParseText] = useState('');
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [showBootSplash, setShowBootSplash] = useState(true);
+  useEffect(() => {
+    if (isInitialLoading) return;
+    const timer = setTimeout(() => setShowBootSplash(false), 240);
+    return () => clearTimeout(timer);
+  }, [isInitialLoading]);
   const [editingProfileMd, setEditingProfileMd] = useState(false);
   const editingProfileMdRef = useRef(false);
   useEffect(() => {
@@ -633,11 +641,10 @@ export default function App() {
     scrollTimeoutRef.current = setTimeout(syncCurrentTab, 150);
   }, [syncCurrentTab]);
 
-  const handleScroll = useCallback((e) => {
+  const handleScroll = useCallback(() => {
     if (window.innerWidth > 768) return; // Only apply activeTab scroll sync on mobile
     if (isScrollingToTab.current) return; // Ignore programmatic scrolls to prevent transition conflicts
 
-    const scrollLeft = e.target.scrollLeft;
     if (scrollRafRef.current === null) {
       scrollRafRef.current = requestAnimationFrame(() => {
         scrollRafRef.current = null;
@@ -656,7 +663,6 @@ export default function App() {
         }
       });
     }
-    void scrollLeft;
 
     // Do NOT commit tab changes while user's finger is on the screen
     if (isTouchingRef.current) return;
@@ -999,6 +1005,9 @@ export default function App() {
 
   const loadInitialData = useCallback((markSyncing = false) => {
     const reqId = ++loadRequestIdRef.current;
+    const dashboardPreload = window.innerWidth <= 768
+      ? loadDashboardTab().catch(() => null)
+      : Promise.resolve(null);
     const speculativeProfile = getActiveProfileName();
     const speculativeProg = localStorage.getItem(speculativeProfile ? `lastSelectedProgram_${speculativeProfile}` : 'lastSelectedProgram')
       || localStorage.getItem('lastSelectedProgram')
@@ -1060,8 +1069,10 @@ export default function App() {
           resetTextHistory('');
           setLogbookText('');
           setDebouncedLogbookText('');
+          setSyncedParseText('');
           setSyncStatus('saved');
           setSyncError('');
+          setIsInitialLoading(false);
           return null;
         }
         const savedProg = localStorage.getItem(resolvedProfile ? `lastSelectedProgram_${resolvedProfile}` : 'lastSelectedProgram')
@@ -1079,21 +1090,26 @@ export default function App() {
         if (!logRes.ok) throw new Error('Failed to load logbook');
         return logRes.text();
       })
-      .then(text => {
+      .then(async (text) => {
         if (text === null || text === undefined || reqId !== loadRequestIdRef.current) return;
+        await dashboardPreload;
+        if (reqId !== loadRequestIdRef.current) return;
         currentProgramRef.current = resolvedProg;
         setCurrentProgram(resolvedProg);
         resetTextHistory(text);
         setLogbookText(text);
         setDebouncedLogbookText(text);
+        setSyncedParseText(text);
         setSyncStatus('saved');
         setSyncError('');
+        setIsInitialLoading(false);
       })
       .catch(err => {
         if (reqId !== loadRequestIdRef.current) return;
         setSyncErrorKind('bootstrap');
         setSyncStatus('error');
         setSyncError(err.message);
+        setIsInitialLoading(false);
       });
   }, [resetTextHistory]);
 
@@ -1103,7 +1119,6 @@ export default function App() {
   }, [loadInitialData]);
 
   // Parse logbook text only when Dashboard or Preview/Split needs updated workoutData; keep previous snapshot warm otherwise
-  const [syncedParseText, setSyncedParseText] = useState(debouncedLogbookText);
   const shouldSyncWorkout = activeTab === 'dashboard' || (activeTab === 'editor' && (editorMode === 'preview' || editorMode === 'split'));
   if (shouldSyncWorkout && syncedParseText !== debouncedLogbookText) {
     setSyncedParseText(debouncedLogbookText);
@@ -1271,6 +1286,7 @@ export default function App() {
         resetTextHistory(text);
         setLogbookText(text);
         setDebouncedLogbookText(text);
+        setSyncedParseText(text);
         setCurrentProgram(progName);
         localStorage.setItem('lastSelectedProgram', progName); // Save program selection
         if (profName) localStorage.setItem(`lastSelectedProgram_${profName}`, progName);
@@ -1398,6 +1414,7 @@ export default function App() {
         resetTextHistory('');
         setLogbookText('');
         setDebouncedLogbookText('');
+        setSyncedParseText('');
         setSyncStatus('saved');
         setSyncError('');
       }
@@ -1409,6 +1426,7 @@ export default function App() {
       resetTextHistory('');
       setLogbookText('');
       setDebouncedLogbookText('');
+      setSyncedParseText('');
       setSyncErrorKind('bootstrap');
       setSyncStatus('error');
       setSyncError(err?.message || `Failed to switch to profile ${profName}`);
@@ -1814,6 +1832,18 @@ export default function App() {
 
   return (
     <div className={`app-container${isKeyboardOpen ? ' keyboard-open' : ''}`}>
+      {showBootSplash && (
+        <div
+          className={`boot-splash${!isInitialLoading ? ' is-leaving' : ''}`}
+          role="status"
+          aria-live="polite"
+          aria-label="Loading Iron Stats"
+        >
+          <img className="boot-splash-logo" src="/logo.png" alt="Iron Stats" />
+          <div className="boot-splash-title">Iron Stats</div>
+          <div className="boot-splash-spinner" aria-hidden="true" />
+        </div>
+      )}
       {/* Desktop Left Sidebar (Instagram-style, desktop only) */}
       {!isMobile && (
         <DesktopSidebar
@@ -2251,7 +2281,7 @@ export default function App() {
         </div>
 
         {/* DASHBOARD VIEW */}
-        {(isMobile || hasVisitedDashboard || activeTab === 'dashboard') ? (
+        {(!isInitialLoading && (isMobile || hasVisitedDashboard || activeTab === 'dashboard')) ? (
         <Suspense fallback={<div className={`swipe-view ${activeTab === 'dashboard' ? 'active-desktop' : ''}`} id="view-dashboard" />}>
         <DashboardTab
           isMobile={isMobile}
