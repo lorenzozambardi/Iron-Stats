@@ -97,11 +97,16 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
   });
   const mountedRef = useRef(true);
   const runIdRef = useRef(0);
+  const solverWorkerRef = useRef(null);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       runIdRef.current += 1;
+      if (solverWorkerRef.current) {
+        solverWorkerRef.current.terminate();
+        solverWorkerRef.current = null;
+      }
     };
   }, []);
 
@@ -226,29 +231,53 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
       }
       if (shouldCancel()) return;
 
-      // Allow the browser to render the "loading" state
-      await new Promise(resolve => setTimeout(resolve, 50));
-      if (shouldCancel()) return;
+      if (solverWorkerRef.current) {
+        solverWorkerRef.current.terminate();
+        solverWorkerRef.current = null;
+      }
 
-      const solver = new WorkoutSolver(payload, exercises);
-      const { bestState, bestCost, cancelled } = await solver.solve(
-        payload.iterations ?? 10000,
-        50.0,
-        null,
-        null,
-        shouldCancel
-      );
-      if (cancelled || shouldCancel() || !bestState) return;
+      let data;
+      if (typeof Worker !== 'undefined') {
+        data = await new Promise((resolve, reject) => {
+          const worker = new Worker(new URL('../solverWorker.js', import.meta.url), { type: 'module' });
+          solverWorkerRef.current = worker;
+          worker.onmessage = (event) => {
+            const msg = event.data || {};
+            if (msg.runId !== currentRunId) return;
+            worker.terminate();
+            if (solverWorkerRef.current === worker) solverWorkerRef.current = null;
+            if (msg.type === 'cancelled') {
+              resolve(null);
+            } else if (msg.type === 'error') {
+              reject(new Error(msg.message || 'Solver failed'));
+            } else {
+              resolve({
+                success: true,
+                days: msg.days,
+                final_cost: msg.finalCost,
+              });
+            }
+          };
+          worker.onerror = (err) => {
+            worker.terminate();
+            if (solverWorkerRef.current === worker) solverWorkerRef.current = null;
+            reject(new Error(err?.message || 'Solver worker failed'));
+          };
+          worker.postMessage({ type: 'run', runId: currentRunId, payload, exercises });
+        });
+        if (!data || shouldCancel()) return;
+      } else {
+        const solver = new WorkoutSolver(payload, exercises);
+        const { bestState, bestCost, cancelled } = await solver.solve(
+          payload.iterations ?? 10000,
+          50.0,
+          null,
+          null,
+          shouldCancel
+        );
+        if (cancelled || shouldCancel() || !bestState) return;
 
-      const outDays = [];
-      for (const day of bestState.days) {
-        const dayExs = [];
-        for (const ex of day) {
-          const setsData = ex.sets.map(s => ({
-            base_reps: s.base_reps,
-            partial_reps: s.partial_reps,
-            rpe: s.rpe
-          }));
+        const outDays = bestState.days.map((day) => day.map((ex) => {
           const muscles = Object.entries(ex.exercise.muscles_distr || {})
             .sort(([, a], [, b]) => {
               const magA = typeof a === 'number' ? a : (a?.magnitude || 0);
@@ -258,21 +287,24 @@ export default function GeneratorConfig({ isMobile, activeProfile = '', onProgra
             .slice(0, 2)
             .map(([m]) => m)
             .join(', ');
-          dayExs.push({
+          return {
             exercise: ex.exercise.name,
             rest: calculateRest(ex.exercise.fatigue),
-            muscles: muscles,
-            sets: setsData
-          });
-        }
-        outDays.push(dayExs);
-      }
+            muscles,
+            sets: ex.sets.map(s => ({
+              base_reps: s.base_reps,
+              partial_reps: s.partial_reps,
+              rpe: s.rpe
+            }))
+          };
+        }));
 
-      const data = {
-        success: true,
-        days: outDays,
-        final_cost: bestCost
-      };
+        data = {
+          success: true,
+          days: outDays,
+          final_cost: bestCost
+        };
+      }
 
       setGeneratedResult(data);
       setRightTab('result');

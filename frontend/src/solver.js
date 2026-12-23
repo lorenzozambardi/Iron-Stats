@@ -787,10 +787,23 @@ export class WorkoutSolver {
         }
 
         const day = newState.days[d];
-        const eligibleAddSet = day.filter(ex => ex.sets.length < this.config.max_sets);
-        const eligibleRemSet = day.filter(ex => ex.sets.length > this.config.min_sets);
-        const setsOnDay = day.flatMap(ex => ex.sets);
-        const eligiblePartialSets = setsOnDay.filter(s => s.rpe >= 9.0);
+        const eligibleAddSet = [];
+        const eligibleRemSet = [];
+        const setsOnDay = [];
+        const eligiblePartialSets = [];
+        const maxSets = this.config.max_sets;
+        const minSets = this.config.min_sets;
+        for (let i = 0; i < day.length; i++) {
+            const ex = day[i];
+            const len = ex.sets.length;
+            if (len < maxSets) eligibleAddSet.push(ex);
+            if (len > minSets) eligibleRemSet.push(ex);
+            for (let j = 0; j < len; j++) {
+                const s = ex.sets[j];
+                setsOnDay.push(s);
+                if (s.rpe >= 9.0) eligiblePartialSets.push(s);
+            }
+        }
 
         const eligibleMutations = [];
         if (day.length < this.config.max_ex) eligibleMutations.push('add_ex');
@@ -839,19 +852,25 @@ export class WorkoutSolver {
             ex.sets.splice(randomInt(0, ex.sets.length - 1), 1);
         } else if (mType === 'mut_reps') {
             const s = randomChoice(setsOnDay);
-            const repChoices = [...new Set(
-                [-2, -1, 1, 2]
-                    .map(dRep => Math.max(this.config.min_reps, Math.min(this.config.max_reps, s.base_reps + dRep)))
-                    .filter(r => r !== s.base_reps)
-            )];
+            const minR = this.config.min_reps;
+            const maxR = this.config.max_reps;
+            const base = s.base_reps;
+            const repChoices = [];
+            for (const dRep of [-2, -1, 1, 2]) {
+                const r = Math.max(minR, Math.min(maxR, base + dRep));
+                if (r !== base && !repChoices.includes(r)) repChoices.push(r);
+            }
             if (repChoices.length > 0) {
                 s.base_reps = randomChoice(repChoices);
             }
         } else if (mType === 'mut_rpe') {
             const s = randomChoice(setsOnDay);
-            const rpeChoices = [-0.5, 0.5]
-                .map(dRpe => Math.max(5.0, Math.min(10.0, s.rpe + dRpe)))
-                .filter(r => r !== s.rpe);
+            const cur = s.rpe;
+            const rpeChoices = [];
+            const lo = Math.max(5.0, Math.min(10.0, cur - 0.5));
+            const hi = Math.max(5.0, Math.min(10.0, cur + 0.5));
+            if (lo !== cur) rpeChoices.push(lo);
+            if (hi !== cur) rpeChoices.push(hi);
             if (rpeChoices.length > 0) {
                 s.rpe = randomChoice(rpeChoices);
             }
@@ -860,7 +879,11 @@ export class WorkoutSolver {
             }
         } else if (mType === 'mut_partials') {
             const s = randomChoice(eligiblePartialSets);
-            const partialChoices = [0, 2, 4, 6].filter(p => p !== s.partial_reps);
+            const cur = s.partial_reps;
+            const partialChoices = [];
+            for (const p of [0, 2, 4, 6]) {
+                if (p !== cur) partialChoices.push(p);
+            }
             s.partial_reps = randomChoice(partialChoices);
         }
 

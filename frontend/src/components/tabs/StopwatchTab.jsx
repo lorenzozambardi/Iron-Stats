@@ -75,6 +75,8 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
     localStorage.setItem(STORAGE_KEYS.RUNNING, running ? 'true' : 'false');
   };
 
+  const notifPermissionRequestedRef = useRef(false);
+
   const setSessionRunningState = (running) => {
     isSessionRunningRef.current = running;
     setIsSessionRunning(running);
@@ -274,11 +276,6 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
 
     let listenerHandle = null;
     if (isNative) {
-      // Request notification permission on Android 13+
-      if (Stopwatch.requestNotificationPermission) {
-        Stopwatch.requestNotificationPermission().catch(() => {});
-      }
-
       // Initialize persistent notification service
       if (Stopwatch.init) {
         Stopwatch.init().catch(() => {});
@@ -475,6 +472,10 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
       }
     } else {
       // Start / Resume
+      if (isNative && Stopwatch.requestNotificationPermission && !notifPermissionRequestedRef.current) {
+        notifPermissionRequestedRef.current = true;
+        Stopwatch.requestNotificationPermission().catch(() => {});
+      }
       const now = Date.now();
       startTimeRef.current = now;
       setRunningState(true);
