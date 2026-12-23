@@ -77,9 +77,9 @@ const editorTheme = EditorView.theme({
     cursor: 'pointer',
     lineHeight: '1',
     display: 'inline-flex',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: '0.18em',
-    verticalAlign: 'middle'
+    verticalAlign: 'baseline'
   },
   '.cm-foldPlaceholder-dot': {
     width: '0.22em',
