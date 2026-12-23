@@ -5260,17 +5260,6 @@ input::-webkit-list-button {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rolling-digit-strip {
-    transition: none !important;
-  }
-  .rolling-slot-enter-up,
-  .rolling-slot-enter-down,
-  .spark-bar-enter {
-    animation: none !important;
-  }
-}
-
 
 
 

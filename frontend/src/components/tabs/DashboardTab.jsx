@@ -22,7 +22,7 @@ import { MetricSparkline, MetricBarSparkline, TrendBadge } from '../Sparkline';
 import { RollingNumber } from '../AnimatedNumber';
 import { loadProfile, loadProfileFromFile, getActiveProfileName } from '../../profileUtils';
 import MuscleDonutChart from '../MuscleDonutChart';
-import { bezierArea, solveBezierY } from '../helpers';
+import { bezierArea, solveBezierY, easeOutCubic } from '../helpers';
 import { LockWheelPicker, DualWeekSlider, TensionRomSlider } from '../FilterControls';
 import { isWeekInRange, formatWeekRangeLabel } from '../helpers';
 
@@ -31,12 +31,32 @@ const MAX_CURVE_CACHE_SIZE = 500;
 const normalizedCurveCache = new Map();
 const WARM_TENSION_SERIES_COLORS = ['#e8bc84', '#c97863', '#f7f0e4', '#82a984', '#6e9cb8', '#b485a4'];
 const MULTICOLOR_TENSION_SERIES_COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
+const TENSION_MORPH_MS = 320;
 const PCT_FORMAT_OPTIONS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const MUSCLE_METRIC_OPTIONS = [
   { value: 'effective', label: 'Eff. Reps' },
   { value: 'sets', label: 'Volume' },
   { value: 'volume', label: 'Reps' },
 ];
+
+const parseHexRgb = (hex) => {
+  const clean = hex.replace('#', '');
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+};
+
+const lerpHexColor = (hexA, hexB, t) => {
+  if (hexA === hexB) return hexB;
+  const [r0, g0, b0] = parseHexRgb(hexA);
+  const [r1, g1, b1] = parseHexRgb(hexB);
+  const r = Math.round(r0 + (r1 - r0) * t);
+  const g = Math.round(g0 + (g1 - g0) * t);
+  const b = Math.round(b0 + (b1 - b0) * t);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+};
 
 const computeNiceMax = (rawMax) => {
   if (!Number.isFinite(rawMax) || rawMax <= 0) return 4;
@@ -90,11 +110,196 @@ const extractTensionTarget = (cumulativeCurveData, topMuscles, seriesColors) => 
   return buildTensionFrame(romArr, computeNiceMax(rawMax), series);
 };
 
-const useAnimatedTensionCurves = (cumulativeCurveData, topMuscles, seriesColors) =>
-  useMemo(
+const resampleValues = (src, targetLen) => {
+  if (src.length === targetLen) return src;
+  const out = new Float64Array(targetLen);
+  if (src.length === 0) return out;
+  if (src.length === 1) {
+    out.fill(src[0]);
+    return out;
+  }
+  for (let i = 0; i < targetLen; i++) {
+    const pos = (i / (targetLen - 1)) * (src.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(src.length - 1, lo + 1);
+    const frac = pos - lo;
+    out[i] = src[lo] + (src[hi] - src[lo]) * frac;
+  }
+  return out;
+};
+
+const tensionFramesEqual = (a, b) => {
+  if (Math.abs(a.maxY - b.maxY) > 0.01) return false;
+  if (a.series.length !== b.series.length) return false;
+  if (a.romArr.length !== b.romArr.length) return false;
+  for (let s = 0; s < a.series.length; s++) {
+    const sa = a.series[s];
+    const sb = b.series[s];
+    if (sa.name !== sb.name || sa.color !== sb.color || sa.exiting !== sb.exiting) return false;
+    for (let i = 0; i < sa.values.length; i++) {
+      if (Math.abs(sa.values[i] - sb.values[i]) > 0.01) return false;
+    }
+  }
+  return true;
+};
+
+const useAnimatedTensionCurves = (cumulativeCurveData, topMuscles, seriesColors) => {
+  const targetFrame = useMemo(
     () => extractTensionTarget(cumulativeCurveData, topMuscles, seriesColors),
     [cumulativeCurveData, topMuscles, seriesColors]
   );
+
+  const [renderFrame, setRenderFrame] = useState(targetFrame);
+  const currentFrameRef = useRef(targetFrame);
+  const rafRef = useRef(null);
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      currentFrameRef.current = targetFrame;
+      return;
+    }
+
+    const fromFrame = currentFrameRef.current;
+    const canMorph = fromFrame.series.length > 0 && targetFrame.series.length > 0;
+    if (!canMorph || tensionFramesEqual(fromFrame, targetFrame)) {
+      currentFrameRef.current = targetFrame;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        setRenderFrame(targetFrame);
+      });
+      return () => {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+      };
+    }
+
+    const targetLen = targetFrame.romArr.length;
+    const usedPrev = new Set();
+    const tracks = [];
+
+    const matchedPrevIdx = new Array(targetFrame.series.length).fill(-1);
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      const name = targetFrame.series[i].name;
+      const found = fromFrame.series.findIndex((ps, pi) => !usedPrev.has(pi) && !ps.exiting && ps.name === name);
+      if (found !== -1) {
+        usedPrev.add(found);
+        matchedPrevIdx[i] = found;
+      }
+    }
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      if (matchedPrevIdx[i] !== -1) continue;
+      const fallback = fromFrame.series.findIndex((_, pi) => !usedPrev.has(pi));
+      if (fallback !== -1) {
+        usedPrev.add(fallback);
+        matchedPrevIdx[i] = fallback;
+      }
+    }
+
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      const ts = targetFrame.series[i];
+      const pi = matchedPrevIdx[i];
+      if (pi !== -1) {
+        const ps = fromFrame.series[pi];
+        tracks.push({
+          key: `s${i}`,
+          name: ts.name,
+          fromColor: ps.color,
+          toColor: ts.color,
+          fromValues: resampleValues(ps.values, targetLen),
+          toValues: ts.values,
+          fromOpacity: ps.opacity ?? 1,
+          toOpacity: 1,
+          exiting: false,
+        });
+      } else {
+        tracks.push({
+          key: `s${i}`,
+          name: ts.name,
+          fromColor: ts.color,
+          toColor: ts.color,
+          fromValues: new Float64Array(targetLen),
+          toValues: ts.values,
+          fromOpacity: 0,
+          toOpacity: 1,
+          exiting: false,
+        });
+      }
+    }
+
+    let exitSlot = targetFrame.series.length;
+    for (let pi = 0; pi < fromFrame.series.length; pi++) {
+      if (usedPrev.has(pi)) continue;
+      const ps = fromFrame.series[pi];
+      if ((ps.opacity ?? 1) <= 0.02) continue;
+      tracks.push({
+        key: `s${exitSlot}`,
+        name: ps.name,
+        fromColor: ps.color,
+        toColor: ps.color,
+        fromValues: resampleValues(ps.values, targetLen),
+        toValues: new Float64Array(targetLen),
+        fromOpacity: ps.opacity ?? 1,
+        toOpacity: 0,
+        exiting: true,
+      });
+      exitSlot++;
+    }
+
+    const fromMaxY = fromFrame.maxY;
+    const toMaxY = targetFrame.maxY;
+    const startTime = performance.now();
+
+    const tick = (now) => {
+      const rawT = Math.min(1, (now - startTime) / TENSION_MORPH_MS);
+      if (rawT >= 1) {
+        rafRef.current = null;
+        currentFrameRef.current = targetFrame;
+        setRenderFrame(targetFrame);
+        return;
+      }
+      const eased = easeOutCubic(rawT);
+      const curMaxY = fromMaxY + (toMaxY - fromMaxY) * eased;
+      const nextSeries = tracks.map((tr) => {
+        const vals = new Float64Array(targetLen);
+        for (let i = 0; i < targetLen; i++) {
+          vals[i] = tr.fromValues[i] + (tr.toValues[i] - tr.fromValues[i]) * eased;
+        }
+        return {
+          key: tr.key,
+          name: tr.name,
+          color: lerpHexColor(tr.fromColor, tr.toColor, eased),
+          values: vals,
+          opacity: tr.fromOpacity + (tr.toOpacity - tr.fromOpacity) * eased,
+          exiting: tr.exiting,
+        };
+      });
+      const frame = buildTensionFrame(targetFrame.romArr, curMaxY, nextSeries);
+      currentFrameRef.current = frame;
+      setRenderFrame(frame);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [targetFrame]);
+
+  return renderFrame;
+};
 
 const isoDateToUtcMs = (iso) => {
   if (typeof iso !== 'string') return null;

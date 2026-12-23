@@ -244,10 +244,7 @@ export const getMinMax = (values, compareValues, hasA, hasB) => {
 
 export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 
-export const prefersReducedMotion = () => {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-};
+export const prefersReducedMotion = () => false;
 
 export const sampleSparklineAtTime = (pts, targetT, linear = false) => {
   if (!pts || pts.length === 0) return 0;
