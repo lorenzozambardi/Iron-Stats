@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { getMinMax, easeOutCubic, prefersReducedMotion } from './helpers';
 import { RollingNumber } from './AnimatedNumber';
 
@@ -128,6 +128,7 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
     };
   }, [values, compareValues, hasA, hasB, w, h, padY]);
 
+  const svgRef = useRef(null);
   const lineARef = useRef(null);
   const areaARef = useRef(null);
   const lineBRef = useRef(null);
@@ -142,28 +143,39 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
       rafRef.current = null;
     }
 
-    const applyDots = (nodes, pts) => {
+    const resetDots = (nodes, pts) => {
       if (!pts) return;
       for (let i = 0; i < pts.length; i++) {
         const el = nodes[i];
         if (!el) continue;
         el.style.left = `${(pts[i].x / w) * 100}%`;
         el.style.top = `${(pts[i].y / h) * 100}%`;
+        el.style.transform = 'translate(-50%, -50%)';
       }
     };
 
-    const applyFrame = (ptsA, ptsB) => {
+    const applyDotsTransform = (nodes, pts, basePts, pxPerX, pxPerY) => {
+      if (!pts || !basePts) return;
+      for (let i = 0; i < pts.length; i++) {
+        const el = nodes[i];
+        const bp = basePts[i];
+        if (!el || !bp) continue;
+        const dx = (pts[i].x - bp.x) * pxPerX;
+        const dy = (pts[i].y - bp.y) * pxPerY;
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
+      }
+    };
+
+    const applyPaths = (ptsA, ptsB) => {
       if (ptsA && lineARef.current) {
         const lineD = buildPolylinePath(ptsA);
         lineARef.current.setAttribute('d', lineD);
         if (areaARef.current) {
           areaARef.current.setAttribute('d', `${lineD} L${ptsA[ptsA.length - 1].x.toFixed(2)},${h} L${ptsA[0].x.toFixed(2)},${h} Z`);
         }
-        applyDots(dotsARef.current, ptsA);
       }
       if (ptsB && lineBRef.current) {
         lineBRef.current.setAttribute('d', buildPolylinePath(ptsB));
-        applyDots(dotsBRef.current, ptsB);
       }
     };
 
@@ -180,12 +192,23 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
       const nextA = clonePoints(targetPtsA);
       const nextB = clonePoints(targetPtsB);
       currentPtsRef.current = { a: nextA, b: nextB };
-      applyFrame(nextA, nextB);
+      applyPaths(nextA, nextB);
+      resetDots(dotsARef.current, nextA);
+      resetDots(dotsBRef.current, nextB);
       return;
     }
 
+    const svgEl = svgRef.current;
+    const svgW = svgEl ? svgEl.clientWidth : 0;
+    const pxPerX = svgW > 0 ? svgW / w : 0;
+    const pxPerY = svgW > 0 ? height / h : 0;
+
     currentPtsRef.current = { a: clonePoints(startA), b: clonePoints(startB) };
-    applyFrame(startA, startB);
+    applyPaths(startA, startB);
+    if (pxPerX > 0) {
+      applyDotsTransform(dotsARef.current, startA, targetPtsA, pxPerX, pxPerY);
+      applyDotsTransform(dotsBRef.current, startB, targetPtsB, pxPerX, pxPerY);
+    }
 
     const startTime = performance.now();
     const tick = (now) => {
@@ -198,13 +221,19 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
         ? interpolatePoints(startB, targetPtsB, eased)
         : clonePoints(targetPtsB);
       currentPtsRef.current = { a: frameA, b: frameB };
-      applyFrame(frameA, frameB);
+      applyPaths(frameA, frameB);
+      if (pxPerX > 0) {
+        applyDotsTransform(dotsARef.current, frameA, targetPtsA, pxPerX, pxPerY);
+        applyDotsTransform(dotsBRef.current, frameB, targetPtsB, pxPerX, pxPerY);
+      }
 
       if (rawT < 1) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
         rafRef.current = null;
         currentPtsRef.current = { a: clonePoints(targetPtsA), b: clonePoints(targetPtsB) };
+        resetDots(dotsARef.current, targetPtsA);
+        resetDots(dotsBRef.current, targetPtsB);
       }
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -215,7 +244,7 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
         rafRef.current = null;
       }
     };
-  }, [targetPtsA, targetPtsB, w, h]);
+  }, [targetPtsA, targetPtsB, w, h, height]);
 
   if (!hasA && !hasB) return null;
 
@@ -227,6 +256,7 @@ export const MetricSparkline = React.memo(({ values, compareValues, color, compa
   return (
     <div style={{ position: 'relative', width: '100%', height: `${height}px`, marginTop: '4px', overflow: 'visible' }}>
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${w} ${h}`}
         preserveAspectRatio="none"
         style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
@@ -410,23 +440,16 @@ export const MetricBarSparkline = React.memo(({
   const hasB = compareValues && compareValues.length >= 1;
   const hasA = values && (hasB ? values.length >= 1 : values.length >= 2);
   const len = (hasA || hasB) ? Math.max(hasA ? values.length : 0, hasB ? compareValues.length : 0) : 0;
-  const [barAnim, setBarAnim] = useState({ prevLen: len, enterFrom: Infinity });
-  if (len !== barAnim.prevLen) {
-    setBarAnim({
-      prevLen: len,
-      enterFrom: len > barAnim.prevLen ? barAnim.prevLen : Infinity,
-    });
-  }
   if (!hasA && !hasB) return null;
 
   const { min: minVal, range } = getMinMax(values, compareValues, hasA, hasB);
   const maxBarH = Math.max(16, height - 18);
   const minBarH = Math.round(height * 0.24);
 
-  const barHeight = (v) => {
+  const barScale = (v) => {
     if (v <= 0) return 0;
-    if (range <= 0) return Math.round(height * 0.5);
-    return minBarH + ((v - minVal) / range) * (maxBarH - minBarH);
+    const h = range <= 0 ? Math.round(height * 0.5) : minBarH + ((v - minVal) / range) * (maxBarH - minBarH);
+    return Math.max(0, Math.min(1, h / maxBarH));
   };
 
   const hasActive = Number.isInteger(activeIndex);
@@ -435,39 +458,38 @@ export const MetricBarSparkline = React.memo(({
   for (let i = 0; i < len; i++) {
     const vA = hasA && i < values.length ? getVal(values[i]) : 0;
     const vB = hasB && i < compareValues.length ? getVal(compareValues[i]) : 0;
-    const hA = barHeight(vA);
-    const hB = barHeight(vB);
+    const scaleA = barScale(vA);
+    const scaleB = barScale(vB);
     const isActive = hasActive && i === activeIndex;
     const opacityA = hasActive ? (isActive ? 1 : 0.35) : 0.85;
     const opacityB = hasActive ? (isActive ? 0.95 : 0.28) : 0.72;
-    const enterClass = i >= barAnim.enterFrom ? ' spark-bar-enter' : '';
     bars.push(
       <div key={i} style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '2px' }}>
         {hasA && (
           <div
-            className={enterClass}
             style={{
               flex: 1,
-              height: `${hA}px`,
+              height: `${maxBarH}px`,
               background: color,
               borderRadius: '3px 3px 1px 1px',
-              opacity: opacityA,
+              opacity: scaleA > 0 ? opacityA : 0,
+              transform: `scaleY(${scaleA})`,
               transformOrigin: 'bottom center',
-              transition: 'height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
+              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
             }}
           />
         )}
         {hasB && (
           <div
-            className={enterClass}
             style={{
               flex: 1,
-              height: `${hB}px`,
+              height: `${maxBarH}px`,
               background: compareColor,
               borderRadius: '3px 3px 1px 1px',
-              opacity: opacityB,
+              opacity: scaleB > 0 ? opacityB : 0,
+              transform: `scaleY(${scaleB})`,
               transformOrigin: 'bottom center',
-              transition: 'height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
+              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
             }}
           />
         )}

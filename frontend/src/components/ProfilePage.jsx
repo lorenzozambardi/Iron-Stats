@@ -230,7 +230,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
       { key: 'fm', label: 'Fat Mass', value: `${derived.fm.toFixed(1)} kg`, invertColor: true },
     ].map((item) => {
       const totalSeries = buildDerivedMetricSeries(logs, current, item.key, null);
-      const rangeSeries = cutoff ? buildDerivedMetricSeries(logs, current, item.key, cutoff) : totalSeries;
+      const rangeSeries = cutoff ? totalSeries.filter((p) => p.t >= cutoff) : totalSeries;
       return { ...item, totalSeries, rangeSeries };
     });
   }, [logs, current, derived, timeRange, todayStr]);
@@ -282,9 +282,10 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
     };
 
     if (Object.hasOwn(derivedConfigs, selectedDerivedMetric)) {
-      const series = buildDerivedMetricSeries(logs, current, selectedDerivedMetric, cutoff)
+      const cardData = derivedCards.find((c) => c.key === selectedDerivedMetric);
+      const series = (cardData ? cardData.rangeSeries : buildDerivedMetricSeries(logs, current, selectedDerivedMetric, cutoff))
         .map((pt) => ({ ...pt, label: formatDisplayDate(pt.date, dateFormat) }));
-      const totalCount = buildDerivedMetricSeries(logs, current, selectedDerivedMetric, null).length;
+      const totalCount = cardData ? cardData.totalSeries.length : buildDerivedMetricSeries(logs, current, selectedDerivedMetric, null).length;
       return {
         key: selectedDerivedMetric,
         ...derivedConfigs[selectedDerivedMetric],
@@ -359,7 +360,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
     }
 
     return null;
-  }, [selectedDerivedMetric, bilateralSide, logs, current, derived, seriesByType, timeRange, todayStr, dateFormat]);
+  }, [selectedDerivedMetric, bilateralSide, logs, current, derived, derivedCards, seriesByType, timeRange, todayStr, dateFormat]);
 
   return createPortal(
     <div className="profile-page-overlay" style={{

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { memo, useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Latex, MathBlock } from './MathComponents';
 import { MetricHistogramSparkline, TrendBadge } from './Sparkline';
@@ -265,14 +265,98 @@ const TensionProfileExplainer = () => {
   );
 };
 
+const MetricTrendCard = memo(({ activeMetric, color, series, compareSeries, weekNums }) => {
+  const [sliderPos, setSliderPos] = useState(100);
+  const [prevMetric, setPrevMetric] = useState(activeMetric);
+  if (activeMetric !== prevMetric) {
+    setPrevMetric(activeMetric);
+    setSliderPos(100);
+  }
+
+  const { pts, comparePts, weeks } = useMemo(() => {
+    const hasTs = typeof series[0] === 'object' && series[0] !== null && Number.isFinite(series[0].t);
+    const p = hasTs ? series : series.map((v, i) => ({ t: i, v: Number(v) || 0 }));
+    const cp = Array.isArray(compareSeries) && compareSeries.length >= 2
+      ? (typeof compareSeries[0] === 'object' && compareSeries[0] !== null && Number.isFinite(compareSeries[0].t)
+        ? compareSeries
+        : compareSeries.map((v, i) => ({ t: i, v: Number(v) || 0 })))
+      : undefined;
+    const w = Array.isArray(weekNums) && weekNums.length === p.length ? weekNums : p.map((_, i) => i + 1);
+    return { pts: p, comparePts: cp, weeks: w };
+  }, [series, compareSeries, weekNums]);
+
+  const n = pts.length;
+  const closestIdx = Math.min(n - 1, Math.max(0, Math.floor((sliderPos / 100) * n)));
+  const displayWeek = weeks[closestIdx];
+  const displayVal = pts[closestIdx].v;
+  const unit = METRIC_UNITS[activeMetric] ?? '';
+  const formattedVal = displayVal.toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+  return (
+    <div style={dashboardCardStyle}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+        <h3 style={sectionLabelStyle}>Trend</h3>
+        <TrendBadge values={pts} invertColor={activeMetric === 'fatigue' || activeMetric === 'local-fatigue'} />
+      </div>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        fontSize: '0.78rem',
+        fontVariantNumeric: 'tabular-nums',
+      }}>
+        <span style={{
+          padding: '2px 8px',
+          borderRadius: 'var(--button-radius)',
+          background: 'rgba(255, 255, 255, 0.06)',
+          border: '1px solid var(--border-color)',
+          color: 'var(--text-secondary)',
+          fontWeight: 600,
+        }}>
+          {`m${displayWeek}`}
+        </span>
+        <strong style={{ color: 'var(--text-primary)', fontSize: '0.86rem' }}>
+          {formattedVal}{unit}
+        </strong>
+      </div>
+      <div style={{ position: 'relative' }}>
+        <MetricHistogramSparkline
+          values={pts}
+          compareValues={comparePts}
+          color={color}
+          gradId={`detail-spark-${activeMetric}`}
+          height={92}
+          activeIndex={closestIdx}
+        />
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: `${sliderPos}%`,
+            borderLeft: '1.5px dashed rgba(255, 255, 255, 0.4)',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+      <TensionRomSlider
+        value={sliderPos}
+        onChange={setSliderPos}
+        leftLabel={`m${weeks[0]}`}
+        rightLabel={`m${weeks[weeks.length - 1]}`}
+        ariaLabel="Metric microcycle timeline"
+      />
+    </div>
+  );
+});
+
 export default function MetricDetailsPage({ metric, series, compareSeries, weekNums, onBack }) {
   const [lastValidMetric, setLastValidMetric] = useState(metric);
-  const [sliderPos, setSliderPos] = useState(100);
   useEffect(() => {
     if (metric) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLastValidMetric(metric);
-      setSliderPos(100);
     }
   }, [metric]);
 
@@ -639,87 +723,15 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         ) : (
           <>
             {/* Trend Card */}
-            {Array.isArray(series) && series.length >= 2 && (() => {
-              const hasTs = typeof series[0] === 'object' && series[0] !== null && Number.isFinite(series[0].t);
-              const pts = hasTs
-                ? series
-                : series.map((v, i) => ({ t: i, v: Number(v) || 0 }));
-              const comparePts = Array.isArray(compareSeries) && compareSeries.length >= 2
-                ? (typeof compareSeries[0] === 'object' && compareSeries[0] !== null && Number.isFinite(compareSeries[0].t)
-                  ? compareSeries
-                  : compareSeries.map((v, i) => ({ t: i, v: Number(v) || 0 })))
-                : undefined;
-
-              const weeks = Array.isArray(weekNums) && weekNums.length === pts.length
-                ? weekNums
-                : pts.map((_, i) => i + 1);
-              const n = pts.length;
-              const closestIdx = Math.min(n - 1, Math.max(0, Math.floor((sliderPos / 100) * n)));
-              const displayWeek = weeks[closestIdx];
-              const displayVal = pts[closestIdx].v;
-
-              const unit = METRIC_UNITS[activeMetric] ?? '';
-              const formattedVal = displayVal.toLocaleString(undefined, { maximumFractionDigits: 1 });
-              const xPct = sliderPos;
-
-              return (
-                <div style={dashboardCardStyle}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <h3 style={sectionLabelStyle}>Trend</h3>
-                    <TrendBadge values={pts} invertColor={activeMetric === 'fatigue' || activeMetric === 'local-fatigue'} />
-                  </div>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: '0.78rem',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: 'var(--button-radius)',
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid var(--border-color)',
-                      color: 'var(--text-secondary)',
-                      fontWeight: 600,
-                    }}>
-                      {`m${displayWeek}`}
-                    </span>
-                    <strong style={{ color: 'var(--text-primary)', fontSize: '0.86rem' }}>
-                      {formattedVal}{unit}
-                    </strong>
-                  </div>
-                  <div style={{ position: 'relative' }}>
-                    <MetricHistogramSparkline
-                      values={pts}
-                      compareValues={comparePts}
-                      color={data.color}
-                      gradId={`detail-spark-${activeMetric}`}
-                      height={92}
-                      activeIndex={closestIdx}
-                    />
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: `${xPct}%`,
-                        borderLeft: '1.5px dashed rgba(255, 255, 255, 0.4)',
-                        pointerEvents: 'none',
-                      }}
-                    />
-                  </div>
-                  <TensionRomSlider
-                    value={sliderPos}
-                    onChange={setSliderPos}
-                    leftLabel={`m${weeks[0]}`}
-                    rightLabel={`m${weeks[weeks.length - 1]}`}
-                    ariaLabel="Metric microcycle timeline"
-                  />
-                </div>
-              );
-            })()}
+            {Array.isArray(series) && series.length >= 2 && (
+              <MetricTrendCard
+                activeMetric={activeMetric}
+                color={data.color}
+                series={series}
+                compareSeries={compareSeries}
+                weekNums={weekNums}
+              />
+            )}
 
             {/* Formula Card */}
             <div style={dashboardCardStyle}>

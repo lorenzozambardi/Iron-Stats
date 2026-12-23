@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
-const Latex = ({ math, block = false }) => {
+const Latex = memo(({ math, block = false }) => {
   const { html, error } = useMemo(() => {
     try {
       return {
@@ -35,9 +35,9 @@ const Latex = ({ math, block = false }) => {
   }
 
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
-};
+});
 
-const MathBlock = ({ children }) => (
+const MathBlock = memo(({ children }) => (
   <div
     style={{
       background: 'var(--bg-primary)',
@@ -53,6 +53,6 @@ const MathBlock = ({ children }) => (
   >
     {children}
   </div>
-);
+));
 
 export { Latex, MathBlock };

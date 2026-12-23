@@ -1,7 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { easeOutCubic, prefersReducedMotion } from './helpers';
-
-const DONUT_MORPH_MS = 260;
+import React, { useState, useMemo } from 'react';
 
 const WARM_SLICE_COLORS = [
   '#e8bc84', // Honey
@@ -162,147 +159,11 @@ const describeFullAnnulus = (cx, cy, rIn, rOut) => {
   ].join(' ');
 };
 
-const lerp = (a, b, t) => a + (b - a) * t;
-
 const buildSlicePath = (cx, cy, rIn, rOut, startAngle, endAngle) => {
   const sweep = endAngle - startAngle;
   if (sweep <= 0.002) return '';
   if (sweep >= Math.PI * 2 - 0.004) return describeFullAnnulus(cx, cy, rIn, rOut);
   return describeRoundedArc(cx, cy, rIn, rOut, startAngle, endAngle, 8);
-};
-
-// Lay out contiguous non-overlapping donut arcs from weighted items with per-slice presence (0..1)
-// so entering/exiting slices open and close without ever overlapping or jumping gaps.
-const layoutContiguousArcs = (items, cx, cy, rIn, rOut) => {
-  const active = items.filter((item) => item.value > 0.0001 || item.presence > 0.001);
-  const sum = active.reduce((acc, item) => acc + Math.max(0, item.value), 0);
-  if (sum <= 0 || active.length === 0) return [];
-
-  const nonZeroCount = active.filter((item) => item.value > 0.0001).length;
-  const totalPad = active.reduce(
-    (acc, item) => acc + (nonZeroCount > 1 || active.length > 1 ? 0.055 * item.presence : 0),
-    0
-  );
-  const usePad = active.length > 1 && totalPad < Math.PI * 1.5;
-  const availableAngle = Math.max(0.01, Math.PI * 2 - (usePad ? totalPad : 0));
-
-  let currentAngle = -Math.PI / 2;
-  const rMid = (rIn + rOut) / 2;
-  return active.map((item) => {
-    const share = Math.max(0, item.value) / sum;
-    const sweep = share * availableAngle;
-    const pad = usePad ? 0.055 * item.presence : 0;
-    const startAngle = currentAngle;
-    const endAngle = currentAngle + sweep;
-    const midAngle = (startAngle + endAngle) / 2;
-    currentAngle = endAngle + pad;
-    const pct = share * 100;
-
-    return {
-      ...item,
-      startAngle,
-      endAngle,
-      midAngle,
-      pct,
-      pctText: pct < 1 ? '<1%' : `${Math.round(pct)}%`,
-      fitsInside: sweep >= 0.32 && item.presence > 0.85,
-      innerPos: polarToCartesian(cx, cy, rMid, midAngle),
-      path: buildSlicePath(cx, cy, rIn, rOut, startAngle, endAngle),
-    };
-  });
-};
-
-const interpolateArcs = (from, to, t, cx, cy, rIn, rOut) => {
-  const fromMap = new Map(from.slices.map((s) => [s.name, s]));
-  const toMap = new Map(to.slices.map((s) => [s.name, s]));
-
-  // Merge surviving, entering, and exiting items keeping exiting slices in place relative to neighbors
-  const weighted = [];
-  for (const target of to.slices) {
-    const prev = fromMap.get(target.name);
-    if (prev) {
-      weighted.push({
-        name: target.name,
-        color: target.color,
-        textColor: target.textColor,
-        value: lerp(prev.value, target.value, t),
-        presence: lerp(prev.presence ?? 1, 1, t),
-      });
-    } else {
-      weighted.push({
-        name: target.name,
-        color: target.color,
-        textColor: target.textColor,
-        value: lerp(0, target.value, t),
-        presence: t,
-      });
-    }
-  }
-
-  if (t < 1) {
-    for (let i = 0; i < from.slices.length; i++) {
-      const prev = from.slices[i];
-      if (toMap.has(prev.name)) continue;
-      // Insert right after the previous surviving neighbor so exiting arcs close in place
-      let insertAt = weighted.length;
-      if (i === 0) {
-        insertAt = 0;
-      } else {
-        for (let j = i - 1; j >= 0; j--) {
-          const anchorName = from.slices[j].name;
-          const idx = weighted.findIndex((w) => w.name === anchorName);
-          if (idx !== -1) {
-            insertAt = idx + 1;
-            break;
-          }
-        }
-      }
-      weighted.splice(insertAt, 0, {
-        name: prev.name,
-        color: prev.color,
-        textColor: prev.textColor,
-        value: lerp(prev.value, 0, t),
-        presence: (prev.presence ?? 1) * (1 - t),
-      });
-    }
-  }
-
-  return {
-    arcs: layoutContiguousArcs(weighted, cx, cy, rIn, rOut),
-    total: lerp(from.total, to.total, t),
-  };
-};
-
-const canCleanlySweep = (from, to) => {
-  if (from.slices.length === 0 || to.slices.length === 0) return false;
-  const fromOrder = new Map(from.slices.map((s, idx) => [s.name, idx]));
-  let lastIdx = -1;
-  let overlap = 0;
-  for (const s of to.slices) {
-    const idx = fromOrder.get(s.name);
-    if (idx === undefined) continue;
-    overlap++;
-    if (idx < lastIdx) return false;
-    lastIdx = idx;
-  }
-  return overlap > 0;
-};
-
-const donutTargetsEqual = (a, b) => {
-  if (Math.abs(a.total - b.total) > 0.05) return false;
-  if (a.slices.length !== b.slices.length) return false;
-  for (let i = 0; i < a.slices.length; i++) {
-    const sa = a.slices[i];
-    const sb = b.slices[i];
-    if (
-      sa.name !== sb.name ||
-      Math.abs(sa.value - sb.value) > 0.05 ||
-      sa.color !== sb.color
-    ) {
-      return false;
-    }
-  }
-  return true;
 };
 
 const SingleDonut = ({
@@ -439,114 +300,20 @@ const SingleDonut = ({
         labelX: newX,
         labelY: newY,
         textAnchor: newAnchor,
+        formattedVal: s.value.toLocaleString(undefined, { maximumFractionDigits: 1 }),
       };
     });
 
-    return { slices: finalSlices, total: sum };
+    return {
+      slices: finalSlices,
+      totalText: sum.toLocaleString(undefined, { maximumFractionDigits: 1 }),
+    };
   }, [data, colorMap, sliceColors]);
 
-  const [renderState, setRenderState] = useState(() => ({
-    arcs: targetState.slices,
-    labels: targetState.slices,
-    total: targetState.total,
-    fadeOpacity: 1,
-    progress: 1,
-  }));
-  const currentRef = useRef({ slices: targetState.slices, total: targetState.total });
-  const rafRef = useRef(null);
-  const initializedRef = useRef(false);
+  const { slices: arcs, totalText } = targetState;
+  const activeSlice = hoveredName !== null ? (arcs.find((s) => s.name === hoveredName) || null) : null;
 
-  useEffect(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-
-    if (!initializedRef.current) {
-      initializedRef.current = true;
-      currentRef.current = { slices: targetState.slices, total: targetState.total };
-      return;
-    }
-
-    const fromState = currentRef.current;
-    if (prefersReducedMotion() || donutTargetsEqual(fromState, targetState)) {
-      currentRef.current = { slices: targetState.slices, total: targetState.total };
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        setRenderState({
-          arcs: targetState.slices,
-          labels: targetState.slices,
-          total: targetState.total,
-          fadeOpacity: 1,
-          progress: 1,
-        });
-      });
-      return () => {
-        if (rafRef.current !== null) {
-          cancelAnimationFrame(rafRef.current);
-          rafRef.current = null;
-        }
-      };
-    }
-
-    const canSweep = canCleanlySweep(fromState, targetState);
-    const startTime = performance.now();
-
-    const tick = (now) => {
-      const rawT = Math.min(1, (now - startTime) / DONUT_MORPH_MS);
-      if (rawT >= 1) {
-        rafRef.current = null;
-        currentRef.current = { slices: targetState.slices, total: targetState.total };
-        setRenderState({
-          arcs: targetState.slices,
-          labels: targetState.slices,
-          total: targetState.total,
-          fadeOpacity: 1,
-          progress: 1,
-        });
-        return;
-      }
-      const eased = easeOutCubic(rawT);
-      if (canSweep) {
-        // Contiguous non-overlapping ring rebalance; outside labels stay anchored cleanly at target positions
-        const { arcs, total } = interpolateArcs(fromState, targetState, eased, cx, cy, rIn, rOut);
-        currentRef.current = { slices: arcs, total };
-        setRenderState({
-          arcs,
-          labels: targetState.slices,
-          total,
-          fadeOpacity: 1,
-          progress: eased,
-        });
-      } else {
-        // Disjoint or reordered slice set: crisp fade swap instead of messy crossing arcs
-        currentRef.current = { slices: targetState.slices, total: targetState.total };
-        setRenderState({
-          arcs: targetState.slices,
-          labels: targetState.slices,
-          total: lerp(fromState.total, targetState.total, eased),
-          fadeOpacity: 0.15 + 0.85 * eased,
-          progress: eased,
-        });
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, [targetState, cx, cy, rIn, rOut]);
-
-  const { arcs, labels, total, fadeOpacity, progress } = renderState;
-  const liveValueByName = useMemo(() => new Map(arcs.map((a) => [a.name, a])), [arcs]);
-  const activeSlice = hoveredName !== null ? (labels.find((s) => s.name === hoveredName) || null) : null;
-  const activeLive = activeSlice ? (liveValueByName.get(activeSlice.name) || activeSlice) : null;
-
-  if (labels.length === 0) {
+  if (arcs.length === 0) {
     return (
       <div style={{ display: 'flex', height: 220, alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', flex: 1 }}>
         No muscle data available.
@@ -580,7 +347,6 @@ const SingleDonut = ({
           height: 'auto',
           overflow: 'visible',
           userSelect: 'none',
-          opacity: fadeOpacity,
         }}
         onMouseLeave={() => setHoveredName(null)}
       >
@@ -604,9 +370,6 @@ const SingleDonut = ({
                   d={s.path}
                   fill={s.color}
                   fillRule="evenodd"
-                  style={{
-                    filter: isHovered ? `drop-shadow(0 0 10px ${s.color}66)` : 'none',
-                  }}
                 />
                 {s.fitsInside && (
                   <text
@@ -627,13 +390,11 @@ const SingleDonut = ({
           })}
         </g>
 
-        {/* Outside Category + Quantity Labels (kept stationary to avoid collision jumping) */}
-        <g style={{ pointerEvents: 'none', opacity: progress < 1 ? Math.min(1, 0.35 + progress * 0.65) : 1 }}>
-          {labels.map((s) => {
+        {/* Outside Category + Quantity Labels */}
+        <g style={{ pointerEvents: 'none' }}>
+          {arcs.map((s) => {
             const isHovered = activeSlice?.name === s.name;
             const isDimmed = activeSlice !== null && !isHovered;
-            const live = liveValueByName.get(s.name) || s;
-            const formattedVal = live.value.toLocaleString(undefined, { maximumFractionDigits: 1 });
             return (
               <g
                 key={`label-${s.name}`}
@@ -662,7 +423,7 @@ const SingleDonut = ({
                   fontSize="11"
                   fontWeight="600"
                 >
-                  {s.fitsInside ? formattedVal : `${formattedVal} · ${live.pctText}`}
+                  {s.fitsInside ? s.formattedVal : `${s.formattedVal} · ${s.pctText}`}
                 </text>
               </g>
             );
@@ -695,7 +456,7 @@ const SingleDonut = ({
                 fontWeight="700"
                 fontFamily="var(--font-display)"
               >
-                {activeLive.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                {activeSlice.formattedVal}
               </text>
               <text
                 x={cx}
@@ -705,7 +466,7 @@ const SingleDonut = ({
                 fontSize="10"
                 fontWeight="600"
               >
-                {`${activeLive.pct.toFixed(1)}% · ${metricUnitLabel}`}
+                {`${activeSlice.pct.toFixed(1)}% · ${metricUnitLabel}`}
               </text>
             </>
           ) : (
@@ -719,7 +480,7 @@ const SingleDonut = ({
                 fontWeight="700"
                 fontFamily="var(--font-display)"
               >
-                {total.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                {totalText}
               </text>
               <text
                 x={cx}
