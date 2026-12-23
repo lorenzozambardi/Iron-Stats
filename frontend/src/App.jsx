@@ -999,7 +999,17 @@ export default function App() {
 
   const loadInitialData = useCallback((markSyncing = false) => {
     const reqId = ++loadRequestIdRef.current;
-    let resolvedProg = localStorage.getItem('lastSelectedProgram') || 'S1M3';
+    const speculativeProfile = getActiveProfileName();
+    const speculativeProg = localStorage.getItem(speculativeProfile ? `lastSelectedProgram_${speculativeProfile}` : 'lastSelectedProgram')
+      || localStorage.getItem('lastSelectedProgram')
+      || '';
+    const speculativeQuery = speculativeProfile ? `&profile=${encodeURIComponent(speculativeProfile)}` : '';
+    const speculativeLogbookPromise = speculativeProg
+      ? fetch(`/api/logbook?program=${encodeURIComponent(speculativeProg)}${speculativeQuery}`)
+        .then(r => (r.ok ? r.text() : null))
+        .catch(() => null)
+      : Promise.resolve(null);
+    let resolvedProg = speculativeProg || 'S1M3';
 
     Promise.resolve()
       .then(() => {
@@ -1034,16 +1044,14 @@ export default function App() {
         ]);
         if (reqId !== loadRequestIdRef.current) return null;
         window.dispatchEvent(new CustomEvent('profile-updated', { detail: loadedProfile }));
-        return programsRes;
+        return { programsRes, resolvedProfile };
       })
-      .then(res => {
-        if (!res || reqId !== loadRequestIdRef.current) return null;
-        if (!res.ok) throw new Error('Failed to load programs list');
-        return res.json();
-      })
-      .then(progs => {
-        if (!progs || reqId !== loadRequestIdRef.current) return null;
-        const prof = activeProfileRef.current;
+      .then(async (payload) => {
+        if (!payload || reqId !== loadRequestIdRef.current) return null;
+        const { programsRes, resolvedProfile } = payload;
+        if (!programsRes.ok) throw new Error('Failed to load programs list');
+        const progs = await programsRes.json();
+        if (reqId !== loadRequestIdRef.current) return null;
         const progList = Array.isArray(progs) ? progs : [];
         setPrograms(progList);
         if (progList.length === 0) {
@@ -1056,21 +1064,23 @@ export default function App() {
           setSyncError('');
           return null;
         }
-        const savedProg = localStorage.getItem(prof ? `lastSelectedProgram_${prof}` : 'lastSelectedProgram')
+        const savedProg = localStorage.getItem(resolvedProfile ? `lastSelectedProgram_${resolvedProfile}` : 'lastSelectedProgram')
           || localStorage.getItem('lastSelectedProgram');
         resolvedProg = savedProg && progList.includes(savedProg)
           ? savedProg
           : (progList.includes('S1M3') ? 'S1M3' : progList[0]);
-        const profQuery = prof ? `&profile=${encodeURIComponent(prof)}` : '';
-        return fetch(`/api/logbook?program=${encodeURIComponent(resolvedProg)}${profQuery}`);
-      })
-      .then(res => {
-        if (!res || reqId !== loadRequestIdRef.current) return null;
-        if (!res.ok) throw new Error('Failed to load logbook');
-        return res.text();
+
+        if (resolvedProfile === speculativeProfile && resolvedProg === speculativeProg) {
+          const prefetchedText = await speculativeLogbookPromise;
+          if (prefetchedText !== null) return prefetchedText;
+        }
+        const profQuery = resolvedProfile ? `&profile=${encodeURIComponent(resolvedProfile)}` : '';
+        const logRes = await fetch(`/api/logbook?program=${encodeURIComponent(resolvedProg)}${profQuery}`);
+        if (!logRes.ok) throw new Error('Failed to load logbook');
+        return logRes.text();
       })
       .then(text => {
-        if (text === null || reqId !== loadRequestIdRef.current) return;
+        if (text === null || text === undefined || reqId !== loadRequestIdRef.current) return;
         currentProgramRef.current = resolvedProg;
         setCurrentProgram(resolvedProg);
         resetTextHistory(text);

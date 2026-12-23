@@ -586,11 +586,6 @@ const DashboardTab = ({
   }
   useEffect(() => {
     let cancelled = false;
-    loadProfileFromFile(resolvedProfileName).then((loaded) => {
-      if (!cancelled) {
-        setProfile(loaded);
-      }
-    });
     const handleProfileUpdated = (e) => {
       if (e?.detail) {
         setProfile(e.detail);

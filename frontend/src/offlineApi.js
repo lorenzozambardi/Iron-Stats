@@ -11,8 +11,10 @@ const loadDefaultExercises = () => {
 };
 
 let cachedProfileScope = null;
+const pendingProfileScopes = new Map();
 const invalidateProfileScopeCache = () => {
   cachedProfileScope = null;
+  pendingProfileScopes.clear();
 };
 
 const originalFetch = window.fetch;
@@ -129,7 +131,10 @@ window.fetch = async (input, init) => {
   }
   if (!Capacitor.isNativePlatform()) return originalFetch(input, init);
 
-  await defaultsReadyPromise;
+  const preCfg = getStorageConfig();
+  if (preCfg.dirType !== 'custom') {
+    await defaultsReadyPromise;
+  }
 
   const rawMethod = init?.method || (input instanceof Request ? input.method : 'GET');
   const method  = String(rawMethod).toUpperCase();
@@ -176,39 +181,51 @@ window.fetch = async (input, init) => {
     if (cachedProfileScope && cachedProfileScope.key === cacheKey) {
       return cachedProfileScope.value;
     }
-
-    const profiles = await getAvailableProfiles();
-    const requested = sanitizeLogbookName(rawProfile);
-    const selected = requested && profiles.includes(requested)
-      ? requested
-      : (profiles.includes('Lorenzo') ? 'Lorenzo' : (profiles[0] || ''));
-
-    let scope;
-    if (selected) {
-      let hasProgramsSubdir = false;
-      try {
-        const { directories } = await listDir(selected);
-        hasProgramsSubdir = directories.includes('Programs');
-      } catch { /* ignore */ }
-      scope = {
-        profileName: selected,
-        profilePath: `${selected}/profile.md`,
-        programsDir: hasProgramsSubdir ? `${selected}/Programs` : selected,
-      };
-    } else {
-      let hasProgramsSubdir = false;
-      try {
-        const { directories } = await listDir('');
-        hasProgramsSubdir = directories.includes('Programs');
-      } catch { /* ignore */ }
-      scope = {
-        profileName: '',
-        profilePath: 'profile.md',
-        programsDir: hasProgramsSubdir ? 'Programs' : '',
-      };
+    if (pendingProfileScopes.has(cacheKey)) {
+      return pendingProfileScopes.get(cacheKey);
     }
-    cachedProfileScope = { key: cacheKey, value: scope };
-    return scope;
+
+    const promise = (async () => {
+      const profiles = await getAvailableProfiles();
+      const requested = sanitizeLogbookName(rawProfile);
+      const selected = requested && profiles.includes(requested)
+        ? requested
+        : (profiles.includes('Lorenzo') ? 'Lorenzo' : (profiles[0] || ''));
+
+      let scope;
+      if (selected) {
+        let hasProgramsSubdir = false;
+        try {
+          const { directories } = await listDir(selected);
+          hasProgramsSubdir = directories.includes('Programs');
+        } catch { /* ignore */ }
+        scope = {
+          profileName: selected,
+          profilePath: `${selected}/profile.md`,
+          programsDir: hasProgramsSubdir ? `${selected}/Programs` : selected,
+        };
+      } else {
+        let hasProgramsSubdir = false;
+        try {
+          const { directories } = await listDir('');
+          hasProgramsSubdir = directories.includes('Programs');
+        } catch { /* ignore */ }
+        scope = {
+          profileName: '',
+          profilePath: 'profile.md',
+          programsDir: hasProgramsSubdir ? 'Programs' : '',
+        };
+      }
+      cachedProfileScope = { key: cacheKey, value: scope };
+      return scope;
+    })();
+
+    pendingProfileScopes.set(cacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      pendingProfileScopes.delete(cacheKey);
+    }
   };
 
   const joinRel = (base, leaf) => (base ? `${base}/${leaf}` : leaf);
