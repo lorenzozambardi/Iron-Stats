@@ -2054,7 +2054,7 @@ export default function App() {
                  </div>
                  <button
                    type="button"
-                   className={`mode-pill-btn ${editingProfileMd ? 'active' : ''}`}
+                   className={`mode-pill-btn ${editingProfileMd ? 'profile-active' : ''}`}
                    onClick={toggleProfileMdEditor}
                    title="Profile Editor"
                    aria-label="Profile Editor"

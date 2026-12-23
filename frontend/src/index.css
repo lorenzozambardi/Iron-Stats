@@ -3448,6 +3448,10 @@ input::-webkit-list-button {
   box-shadow: 0 4px 12px var(--accent-primary-glow);
 }
 
+.mode-pill-btn.profile-active {
+  color: var(--text-primary);
+}
+
 .pill-divider {
   width: 1px;
   height: 24px;
