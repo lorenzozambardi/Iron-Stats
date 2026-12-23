@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Trash2, Sliders, Minus, Plus } from 'lucide-react';
 import {
   LineChart,
@@ -8,7 +8,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
-  ReferenceLine
 } from 'recharts';
 import { MUSCLES } from '../parser';
 import {
@@ -28,22 +27,222 @@ import { TensionRomSlider } from './FilterControls';
 
 const SM_BENCH_PRESET_ANGLES = [-15, 0, 15, 20, 30, 45, 60, 85];
 
+const createInitialExerciseForm = (ex) => {
+  if (!ex) {
+    return {
+      name: '',
+      fatigue: 5.0,
+      load_coeff: 0.5,
+      load_multiplier: 1.0,
+      load_offset: 0.0,
+      is_isolation: false,
+      angle_model: null,
+      bench_angle: SM_BENCH_DEFAULT_ANGLE,
+      muscles: []
+    };
+  }
+  return {
+    name: ex.name,
+    fatigue: ex.fatigue,
+    load_coeff: ex.load_coeff,
+    load_multiplier: ex.load_multiplier !== undefined ? ex.load_multiplier : 1.0,
+    load_offset: ex.load_offset !== undefined ? ex.load_offset : 0.0,
+    is_isolation: !!ex.is_isolation,
+    angle_model: ex.angle_model || null,
+    bench_angle: normalizeBenchAngle(ex.angle ?? ex.default_angle ?? SM_BENCH_DEFAULT_ANGLE),
+    muscles: musclesDistrToFormMuscles(ex.muscles_distr)
+  };
+};
+
+const ExerciseTensionLineChart = memo(({ chartData, muscles, chartColors, isMobile }) => (
+  <ResponsiveContainer width="99%" height="100%" minWidth={0} minHeight={0}>
+    <LineChart
+      data={chartData}
+      margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+      style={isMobile ? { pointerEvents: 'none' } : undefined}
+    >
+      <CartesianGrid stroke="rgba(255,255,255,0.04)" vertical={false} />
+      <XAxis
+        dataKey="x"
+        type="number"
+        domain={[0, 1]}
+        ticks={[0, 0.25, 0.5, 0.75, 1]}
+        axisLine={false}
+        tickLine={false}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+        tickFormatter={(val) => `${Math.round(val * 100)}%`}
+      />
+      <YAxis
+        axisLine={false}
+        tickLine={false}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+        width={38}
+        domain={[0, 1]}
+        tickFormatter={(v) => Math.round(v * 100)}
+      />
+      {!isMobile && (
+        <Tooltip
+          contentStyle={{
+            backgroundColor: 'var(--bg-glass-active)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--card-radius)',
+            color: 'var(--text-primary)',
+          }}
+          labelFormatter={(l) => `ROM: ${(l * 100).toFixed(0)}%`}
+          formatter={(val, name) => [(val * 100).toFixed(1) + '%', name]}
+        />
+      )}
+      {muscles.map((m, i) => (
+        <Line
+          key={m.name}
+          type="monotone"
+          dataKey={m.name}
+          name={m.name}
+          stroke={chartColors[i % chartColors.length]}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          dot={false}
+          activeDot={{ r: 4, strokeWidth: 0 }}
+          isAnimationActive={false}
+        />
+      ))}
+    </LineChart>
+  </ResponsiveContainer>
+));
+
+const ExerciseTensionSection = memo(({ chartData, muscles, chartColors, isMobile }) => {
+  const [tensionSliderPos, setTensionSliderPos] = useState(50);
+
+  const muscleMaxY = useMemo(() => (
+    muscles.map((m) => {
+      let maxY = 0;
+      const x0 = m.x0 ?? 0.0, y0 = m.y0 ?? 1.0;
+      const x1 = m.x1 ?? 0.33, y1 = m.y1 ?? 1.0;
+      const x2 = m.x2 ?? 0.66, y2 = m.y2 ?? 1.0;
+      const x3 = m.x3 ?? 1.0, y3 = m.y3 ?? 1.0;
+      for (let r = 0; r <= 50; r++) {
+        const my = solveBezierY(r / 50, x0, y0, x1, y1, x2, y2, x3, y3);
+        if (my > maxY) maxY = my;
+      }
+      return maxY;
+    })
+  ), [muscles]);
+
+  return (
+    <div style={{
+      width: '100%',
+      marginBottom: isMobile ? '8px' : '16px',
+      background: 'var(--bg-secondary)',
+      border: '1px solid var(--border-color)',
+      borderRadius: 'var(--card-radius)',
+      padding: isMobile ? '12px 12px 10px 12px' : '14px 16px 12px 16px',
+      boxShadow: 'var(--card-shadow)',
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <span className="chart-title" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--white)' }}>
+          Tension Profiles
+        </span>
+        {isMobile && (
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
+            ROM <strong style={{ color: 'var(--white)', fontWeight: 600 }}>{tensionSliderPos}%</strong>
+          </span>
+        )}
+      </div>
+      <div style={{ position: 'relative', height: isMobile ? '150px' : '170px', width: '100%' }}>
+        <ExerciseTensionLineChart
+          chartData={chartData}
+          muscles={muscles}
+          chartColors={chartColors}
+          isMobile={isMobile}
+        />
+        {isMobile && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '26px',
+              right: '8px',
+              top: '8px',
+              bottom: '30px',
+              pointerEvents: 'none',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: `${tensionSliderPos}%`,
+                borderLeft: '1.5px dashed rgba(255,255,255,0.35)',
+              }}
+            />
+          </div>
+        )}
+      </div>
+      {isMobile ? (
+        <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 18px' }}>
+            {muscles.map((m, i) => {
+              const y = solveBezierY(
+                tensionSliderPos / 100,
+                m.x0 ?? 0.0, m.y0 ?? 1.0,
+                m.x1 ?? 0.33, m.y1 ?? 1.0,
+                m.x2 ?? 0.66, m.y2 ?? 1.0,
+                m.x3 ?? 1.0, m.y3 ?? 1.0
+              );
+              const magnitude = parseFloat(m.percentage) / 100.0;
+              const maxY = muscleMaxY[i] || 0;
+              const normalizedY = maxY > 0 ? (y / maxY) * magnitude : 0;
+              const color = chartColors[i % chartColors.length];
+              return (
+                <div
+                  key={m.name}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    minWidth: 0,
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color, flexShrink: 0 }} />
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {m.name}
+                    </span>
+                  </span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--white)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {(normalizedY * 100).toFixed(1)}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <TensionRomSlider value={tensionSliderPos} onChange={setTensionSliderPos} />
+        </div>
+      ) : (
+        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '14px', justifyContent: 'center' }}>
+          {muscles.map((m, i) => (
+            <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: chartColors[i % chartColors.length] }} />
+              {m.name}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export const ExerciseModal = ({
   showExerciseModal,
   setShowExerciseModal,
   editingExercise,
+  editingOriginalName,
+  exercisesDb,
   handleDeleteExercise,
-  exerciseForm,
-  setExerciseForm,
-  exerciseError,
-  setExerciseError,
   isMobile,
-  tensionSliderPos,
-  setTensionSliderPos,
-  editingCurveIndex,
-  setEditingCurveIndex,
-  muscleSearch,
-  setMuscleSearch,
   currentHasOverride,
   handleRemoveOverride,
   handleSaveExerciseForProgramOnly,
@@ -51,12 +250,167 @@ export const ExerciseModal = ({
   currentProgram,
   chartColors
 }) => {
+  const [exerciseForm, setExerciseForm] = useState(() => createInitialExerciseForm(editingExercise));
+  const [exerciseError, setExerciseError] = useState('');
+  const [editingCurveIndex, setEditingCurveIndex] = useState(null);
+  const [muscleSearch, setMuscleSearch] = useState('');
+
   const chartData = useMemo(() => {
     return getBezierCurveData(exerciseForm?.muscles || []);
-  }, [exerciseForm]);
+  }, [exerciseForm.muscles]);
 
   const [curveSnapshot, setCurveSnapshot] = useState(null);
   const [angleDraftState, setAngleDraftState] = useState(null);
+
+  const buildValidatedExercise = (name) => {
+    if (name.includes('|')) {
+      setExerciseError('Exercise name cannot contain "|".');
+      return null;
+    }
+
+    const fatigue = parseFloat(exerciseForm.fatigue);
+    const load_coeff = parseFloat(exerciseForm.load_coeff);
+    const load_multiplier = parseFloat(exerciseForm.load_multiplier);
+    const load_offset = parseFloat(exerciseForm.load_offset);
+
+    if (!Number.isFinite(fatigue) || fatigue < 0 || fatigue > 10) {
+      setExerciseError('Fatigue must be a number between 0 and 10.');
+      return null;
+    }
+    if (!Number.isFinite(load_coeff) || load_coeff < 0 || load_coeff > 2) {
+      setExerciseError('Load coefficient must be a number between 0 and 2.');
+      return null;
+    }
+    if (!Number.isFinite(load_multiplier) || load_multiplier <= 0) {
+      setExerciseError('Load multiplier must be strictly positive.');
+      return null;
+    }
+    if (!Number.isFinite(load_offset)) {
+      setExerciseError('Load offset must be a valid number.');
+      return null;
+    }
+
+    const musclesDistr = {};
+    let totalMag = 0.0;
+    for (const m of exerciseForm.muscles) {
+      const pct = Number(m.percentage);
+      if (!Number.isFinite(pct) || pct < 0.0) {
+        setExerciseError(`Muscle percentage for ${m.name} must be non-negative.`);
+        return null;
+      }
+      const x0 = m.x0 ?? 0.0;
+      const y0 = m.y0 ?? 1.0;
+      const x1 = m.x1 ?? 0.33;
+      const y1 = m.y1 ?? 1.0;
+      const x2 = m.x2 ?? 0.66;
+      const y2 = m.y2 ?? 1.0;
+      const x3 = m.x3 ?? 1.0;
+      const y3 = m.y3 ?? 1.0;
+      if (!(0.0 <= x0 && x0 < x1 && x1 < x2 && x2 < x3 && x3 <= 1.0)) {
+        setExerciseError(`Invalid ROM progression for ${m.name}: require 0 <= x0 < x1 < x2 < x3 <= 1.`);
+        return null;
+      }
+      if (Math.min(y0, y1, y2, y3) < 0.0) {
+        setExerciseError(`Negative tension control point for ${m.name}.`);
+        return null;
+      }
+      const mag = pct / 100.0;
+      musclesDistr[m.name] = { x0, y0, x1, y1, x2, y2, x3, y3, magnitude: mag };
+      totalMag += mag;
+    }
+    if (totalMag <= 0.0) {
+      setExerciseError('Muscle distribution magnitudes must sum to a positive value.');
+      return null;
+    }
+    if (Math.abs(totalMag - 1.0) > 1e-12) {
+      for (const mName of Object.keys(musclesDistr)) {
+        musclesDistr[mName].magnitude /= totalMag;
+      }
+    }
+
+    const isParametricSmBenchLocal = exerciseForm.angle_model === SM_BENCH_ANGLE_MODEL
+      && name.toLowerCase() === 'sm bench';
+
+    return {
+      name,
+      ...(isParametricSmBenchLocal
+        ? {
+            angle_model: SM_BENCH_ANGLE_MODEL,
+            default_angle: normalizeBenchAngle(exerciseForm.bench_angle),
+            min_angle: SM_BENCH_MIN_ANGLE,
+            max_angle: SM_BENCH_MAX_ANGLE,
+          }
+        : {}),
+      fatigue,
+      load_coeff,
+      load_multiplier,
+      load_offset,
+      is_isolation: !!exerciseForm.is_isolation,
+      muscles_distr: musclesDistr
+    };
+  };
+
+  const onSaveGlobalClick = async () => {
+    const name = exerciseForm.name.trim();
+    if (!name) {
+      setExerciseError('Exercise name is required.');
+      return;
+    }
+    const exists = (exercisesDb || []).some(ex => ex.name.toLowerCase() === name.toLowerCase() && ex.name !== editingOriginalName);
+    if (exists) {
+      setExerciseError('An exercise with this name already exists.');
+      return;
+    }
+    if (exerciseForm.muscles.length === 0) {
+      setExerciseError('At least one muscle group must be selected.');
+      return;
+    }
+    if (exerciseForm.muscles.some(m => !Number.isFinite(Number(m.percentage)) || Number(m.percentage) < 0)) {
+      setExerciseError('Muscle percentages must be non-negative.');
+      return;
+    }
+    const totalPct = exerciseForm.muscles.reduce((sum, m) => sum + m.percentage, 0);
+    if (totalPct !== 100) {
+      setExerciseError(`Total muscle distribution must sum to exactly 100% (currently ${totalPct}%).`);
+      return;
+    }
+    const savedExercise = buildValidatedExercise(name);
+    if (!savedExercise) return;
+    const errMsg = await handleSaveExercise(savedExercise, editingOriginalName);
+    if (errMsg) setExerciseError(errMsg);
+  };
+
+  const onSaveOverrideClick = () => {
+    if (!currentProgram) {
+      setExerciseError('Create or select a program before saving program-specific overrides.');
+      return;
+    }
+    const name = exerciseForm.name.trim();
+    if (!name) {
+      setExerciseError('Exercise name is required.');
+      return;
+    }
+    if (exerciseForm.muscles.length === 0) {
+      setExerciseError('At least one muscle group must be selected.');
+      return;
+    }
+    if (exerciseForm.muscles.some(m => !Number.isFinite(Number(m.percentage)) || Number(m.percentage) < 0)) {
+      setExerciseError('Muscle percentages must be non-negative.');
+      return;
+    }
+    const totalPct = exerciseForm.muscles.reduce((sum, m) => sum + m.percentage, 0);
+    if (totalPct !== 100) {
+      setExerciseError(`Total muscle distribution must sum to exactly 100% (currently ${totalPct}%).`);
+      return;
+    }
+    const validated = buildValidatedExercise(name);
+    if (!validated) return;
+    handleSaveExerciseForProgramOnly(validated, editingOriginalName || name);
+  };
+
+  const onRemoveOverrideClick = () => {
+    handleRemoveOverride(editingOriginalName || exerciseForm.name.trim());
+  };
 
   const isParametricSmBench = exerciseForm?.angle_model === SM_BENCH_ANGLE_MODEL;
   const currentBenchAngle = normalizeBenchAngle(exerciseForm?.bench_angle ?? SM_BENCH_DEFAULT_ANGLE);
@@ -446,147 +800,12 @@ export const ExerciseModal = ({
 
           <div>
             {exerciseForm.muscles.length > 0 && (
-              <div style={{
-                width: '100%',
-                marginBottom: isMobile ? '8px' : '16px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--card-radius)',
-                padding: isMobile ? '12px 12px 10px 12px' : '14px 16px 12px 16px',
-                boxShadow: 'var(--card-shadow)',
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span className="chart-title" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--white)' }}>
-                    Tension Profiles
-                  </span>
-                  {isMobile && (
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-                      ROM <strong style={{ color: 'var(--white)', fontWeight: 600 }}>{tensionSliderPos}%</strong>
-                    </span>
-                  )}
-                </div>
-                <div style={{ height: isMobile ? '150px' : '170px', width: '100%' }}>
-                  <ResponsiveContainer width="99%" height="100%" minWidth={0} minHeight={0}>
-                    <LineChart
-                      data={chartData}
-                      margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-                      style={isMobile ? { pointerEvents: 'none' } : undefined}
-                    >
-                      <CartesianGrid stroke="rgba(255,255,255,0.04)" vertical={false} />
-                      <XAxis
-                        dataKey="x"
-                        type="number"
-                        domain={[0, 1]}
-                        ticks={[0, 0.25, 0.5, 0.75, 1]}
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
-                        tickFormatter={(val) => `${Math.round(val * 100)}%`}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
-                        width={38}
-                        domain={[0, 1]}
-                        tickFormatter={(v) => Math.round(v * 100)}
-                      />
-                      {!isMobile && (
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--bg-glass-active)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: 'var(--card-radius)',
-                            color: 'var(--text-primary)',
-                            backdropFilter: 'blur(16px)',
-                            WebkitBackdropFilter: 'blur(16px)',
-                          }}
-                          labelFormatter={(l) => `ROM: ${(l * 100).toFixed(0)}%`}
-                          formatter={(val, name) => [(val * 100).toFixed(1) + '%', name]}
-                        />
-                      )}
-                      {isMobile && (
-                        <ReferenceLine
-                          x={tensionSliderPos / 100}
-                          stroke="rgba(255,255,255,0.35)"
-                          strokeWidth={1.5}
-                          strokeDasharray="3 3"
-                        />
-                      )}
-                      {exerciseForm.muscles.map((m, i) => (
-                        <Line
-                          key={m.name}
-                          type="monotone"
-                          dataKey={m.name}
-                          name={m.name}
-                          stroke={chartColors[i % chartColors.length]}
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          dot={false}
-                          activeDot={{ r: 4, strokeWidth: 0 }}
-                          isAnimationActive={false}
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-                {isMobile ? (
-                  <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 18px' }}>
-                      {exerciseForm.muscles.map((m, i) => {
-                        const y = solveBezierY(
-                          tensionSliderPos / 100,
-                          m.x0 ?? 0.0, m.y0 ?? 1.0,
-                          m.x1 ?? 0.33, m.y1 ?? 1.0,
-                          m.x2 ?? 0.66, m.y2 ?? 1.0,
-                          m.x3 ?? 1.0, m.y3 ?? 1.0
-                        );
-                        const magnitude = parseFloat(m.percentage) / 100.0;
-                        let maxY = 0;
-                        for (let r = 0; r <= 50; r++) {
-                          const my = solveBezierY(r / 50, m.x0 ?? 0.0, m.y0 ?? 1.0, m.x1 ?? 0.33, m.y1 ?? 1.0, m.x2 ?? 0.66, m.y2 ?? 1.0, m.x3 ?? 1.0, m.y3 ?? 1.0);
-                          if (my > maxY) maxY = my;
-                        }
-                        const normalizedY = maxY > 0 ? (y / maxY) * magnitude : 0;
-                        const color = chartColors[i % chartColors.length];
-                        return (
-                          <div
-                            key={m.name}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '8px',
-                              minWidth: 0,
-                            }}
-                          >
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-                              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color, flexShrink: 0 }} />
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {m.name}
-                              </span>
-                            </span>
-                            <span style={{ fontSize: '0.76rem', color: 'var(--white)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                              {(normalizedY * 100).toFixed(1)}%
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <TensionRomSlider value={tensionSliderPos} onChange={setTensionSliderPos} />
-                  </div>
-                ) : (
-                  <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '14px', justifyContent: 'center' }}>
-                    {exerciseForm.muscles.map((m, i) => (
-                      <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: chartColors[i % chartColors.length] }} />
-                        {m.name}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <ExerciseTensionSection
+                chartData={chartData}
+                muscles={exerciseForm.muscles}
+                chartColors={chartColors}
+                isMobile={isMobile}
+              />
             )}
             
             {exerciseForm.muscles.length === 0 ? (
@@ -871,7 +1090,7 @@ export const ExerciseModal = ({
             <button
               className="btn btn-danger"
               style={{ marginRight: 'auto' }}
-              onClick={handleRemoveOverride}
+              onClick={onRemoveOverrideClick}
             >
               Remove Override
             </button>
@@ -881,7 +1100,7 @@ export const ExerciseModal = ({
           </button>
           <button
             className="btn btn-primary"
-            onClick={handleSaveExerciseForProgramOnly}
+            onClick={onSaveOverrideClick}
             disabled={isInvalid}
             style={disabledStyle}
           >
@@ -889,7 +1108,7 @@ export const ExerciseModal = ({
           </button>
           <button
             className="btn btn-success-solid"
-            onClick={handleSaveExercise}
+            onClick={onSaveGlobalClick}
             disabled={isInvalid}
             style={disabledStyle}
           >

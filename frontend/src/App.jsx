@@ -21,13 +21,7 @@ import {
   getExercisesWithOverrides
 } from './parser';
 import {
-  SM_BENCH_ANGLE_MODEL,
-  SM_BENCH_DEFAULT_ANGLE,
-  SM_BENCH_MAX_ANGLE,
-  SM_BENCH_MIN_ANGLE,
   migrateLegacySmBenchExercises,
-  musclesDistrToFormMuscles,
-  normalizeBenchAngle,
 } from './benchAngleModel';
 import { getStorageConfig, setStorageConfig, pickDirectory } from './offlineApi.js';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -172,7 +166,6 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   const [showMobileSettings, setShowMobileSettings] = useState(false);
   const [showDesktopSettings, setShowDesktopSettings] = useState(false);
-  const [muscleSearch, setMuscleSearch] = useState('');
   const [highlightStyle, setHighlightStyle] = useState({ left: 0, width: 0, opacity: 0 });
   const [editorType, setEditorType] = useState(() => localStorage.getItem('editor-type') || 'manual');
   const [dateFormat, setDateFormat] = useState(() => getDateFormat());
@@ -459,9 +452,17 @@ export default function App() {
     };
 
     let focusTimer = null;
+    let vpRaf = null;
+    const scheduleViewportUpdate = () => {
+      if (vpRaf !== null) return;
+      vpRaf = requestAnimationFrame(() => {
+        vpRaf = null;
+        updateKeyboardState();
+      });
+    };
     const handleFocus = () => {
       if (focusTimer) clearTimeout(focusTimer);
-      focusTimer = setTimeout(updateKeyboardState, 50);
+      focusTimer = setTimeout(scheduleViewportUpdate, 50);
     };
 
     document.addEventListener('focusin', handleFocus);
@@ -469,22 +470,23 @@ export default function App() {
     window.addEventListener('orientationchange', updateBaselineOnOrientation);
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', updateKeyboardState);
-      window.visualViewport.addEventListener('scroll', updateKeyboardState);
+      window.visualViewport.addEventListener('resize', scheduleViewportUpdate);
+      window.visualViewport.addEventListener('scroll', scheduleViewportUpdate);
     } else {
-      window.addEventListener('resize', updateKeyboardState);
+      window.addEventListener('resize', scheduleViewportUpdate);
     }
 
     return () => {
       if (focusTimer) clearTimeout(focusTimer);
+      if (vpRaf !== null) cancelAnimationFrame(vpRaf);
       document.removeEventListener('focusin', handleFocus);
       document.removeEventListener('focusout', handleFocus);
       window.removeEventListener('orientationchange', updateBaselineOnOrientation);
       if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', updateKeyboardState);
-        window.visualViewport.removeEventListener('scroll', updateKeyboardState);
+        window.visualViewport.removeEventListener('resize', scheduleViewportUpdate);
+        window.visualViewport.removeEventListener('scroll', scheduleViewportUpdate);
       } else {
-        window.removeEventListener('resize', updateKeyboardState);
+        window.removeEventListener('resize', scheduleViewportUpdate);
       }
     };
   }, []);
@@ -498,15 +500,35 @@ export default function App() {
 
   // Swipeable views container ref
   const swipeContainerRef = useRef(null);
+  const swipeContainerWidthRef = useRef(0);
+  const scrollRafRef = useRef(null);
+  const bottomNavRef = useRef(null);
   const bottomNavIndicatorRef = useRef(null);
   const bottomNavIndicatorIconsRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
   const isScrollingToTab = useRef(false);
   const scrollTabTimeout = useRef(null);
-  const scrollTabStateTimeoutRef = useRef(null);
   const isTouchingRef = useRef(false);
   const touchStartPosRef = useRef(null);
   const prevIsMobileRef = useRef(null);
+
+  useEffect(() => {
+    const el = swipeContainerRef.current;
+    if (!el) return;
+    swipeContainerWidthRef.current = el.clientWidth;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width;
+        if (w) swipeContainerWidthRef.current = w;
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+  }, []);
 
   const dismissVirtualKeyboard = useCallback((onlyTextInputs = false) => {
     const active = document.activeElement;
@@ -524,7 +546,6 @@ export default function App() {
     return () => {
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       if (scrollTabTimeout.current) clearTimeout(scrollTabTimeout.current);
-      if (scrollTabStateTimeoutRef.current) clearTimeout(scrollTabStateTimeoutRef.current);
     };
   }, []);
 
@@ -614,42 +635,37 @@ export default function App() {
 
   const handleScroll = useCallback((e) => {
     if (window.innerWidth > 768) return; // Only apply activeTab scroll sync on mobile
-
     if (isScrollingToTab.current) return; // Ignore programmatic scrolls to prevent transition conflicts
-    
-    const container = e.target;
-    const scrollLeft = container.scrollLeft;
-    const width = container.clientWidth;
-    if (width === 0) return;
-    
-    const exactIndex = scrollLeft / width;
-    const tabOrder = ['stopwatch', 'editor', 'dashboard', 'db', 'generator'];
-    const activeIndex = tabOrder.indexOf(activeTab);
-    if (activeIndex !== -1 && Math.abs(exactIndex - activeIndex) > 0.08) {
-      dismissVirtualKeyboard(true);
+
+    const scrollLeft = e.target.scrollLeft;
+    if (scrollRafRef.current === null) {
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        const container = swipeContainerRef.current;
+        const width = swipeContainerWidthRef.current || (container ? container.clientWidth : 0);
+        if (width === 0 || !container) return;
+        const exactIndex = container.scrollLeft / width;
+        const offsetPx = exactIndex * 52;
+        if (bottomNavIndicatorRef.current) {
+          bottomNavIndicatorRef.current.style.transition = 'none';
+          bottomNavIndicatorRef.current.style.transform = `translateX(${offsetPx}px)`;
+        }
+        if (bottomNavIndicatorIconsRef.current) {
+          bottomNavIndicatorIconsRef.current.style.transition = 'none';
+          bottomNavIndicatorIconsRef.current.style.transform = `translateX(${-offsetPx}px)`;
+        }
+      });
     }
-    
-    // Dynamically track the finger; counter-translate the clipped contrast icon row so overlap matches the circle arc
-    const offsetPx = exactIndex * 52;
-    if (bottomNavIndicatorRef.current) {
-      bottomNavIndicatorRef.current.style.transition = 'none'; // Ensure no transition during swipe
-      bottomNavIndicatorRef.current.style.transform = `translateX(${offsetPx}px)`;
-    }
-    if (bottomNavIndicatorIconsRef.current) {
-      bottomNavIndicatorIconsRef.current.style.transition = 'none';
-      bottomNavIndicatorIconsRef.current.style.transform = `translateX(${-offsetPx}px)`;
-    }
-    
+    void scrollLeft;
+
     // Do NOT commit tab changes while user's finger is on the screen
     if (isTouchingRef.current) return;
 
-    // Settle debounce when not touching (e.g. momentum or snap animation after finger release)
     if (scrollTimeoutRef.current) {
       clearTimeout(scrollTimeoutRef.current);
     }
-    
     scrollTimeoutRef.current = setTimeout(syncCurrentTab, 100);
-  }, [syncCurrentTab, activeTab, dismissVirtualKeyboard]);
+  }, [syncCurrentTab]);
 
   // Listen to native scrollend event when browser snap animation finishes
   useEffect(() => {
@@ -699,8 +715,8 @@ export default function App() {
           bottomNavIndicatorIconsRef.current.style.transform = `translateX(${-offsetPx}px)`;
         }
         
-        // Immediately update icon colors via DOM to prevent lag from deferred React state
-        const navContainer = document.querySelector('.mobile-bottom-nav');
+        // Immediately update icon colors via ref to prevent lag from deferred React state
+        const navContainer = bottomNavRef.current;
         if (navContainer) {
           const btns = navContainer.querySelectorAll('.bottom-nav-btn');
           btns.forEach((btn, i) => {
@@ -708,24 +724,20 @@ export default function App() {
             else btn.classList.remove('active');
           });
         }
-        
-        // Header controls visibility is managed naturally by swipe view layout
 
         // Execute physical scroll immediately on mobile
         if (window.innerWidth <= 768) {
+          const w = swipeContainerWidthRef.current || swipeContainerRef.current.clientWidth;
           swipeContainerRef.current.scrollTo({
-            left: index * swipeContainerRef.current.clientWidth,
+            left: index * w,
             behavior: 'auto'
           });
         }
-        
-        // Defer the heavy React state update so it doesn't block the browser from painting the jump
-        if (scrollTabStateTimeoutRef.current) clearTimeout(scrollTabStateTimeoutRef.current);
-        scrollTabStateTimeoutRef.current = setTimeout(() => {
-          scrollTabStateTimeoutRef.current = null;
+
+        startTransition(() => {
           if (tabName === 'dashboard') setHasVisitedDashboard(true);
           setActiveTab(tabName);
-        }, 0);
+        });
       }
     }
   }, [dismissVirtualKeyboard]);
@@ -741,15 +753,22 @@ export default function App() {
   const initCfg = getStorageConfig();
   const [pendingDirType, setPendingDirType] = useState(initCfg.dirType === 'custom' ? 'documents' : initCfg.dirType);
   const [pendingSubfolder, setPendingSubfolder] = useState(initCfg.subfolder);
+  const pendingDirTypeRef = useRef(pendingDirType);
+  const pendingSubfolderRef = useRef(pendingSubfolder);
+  useEffect(() => {
+    pendingDirTypeRef.current = pendingDirType;
+    pendingSubfolderRef.current = pendingSubfolder;
+  }, [pendingDirType, pendingSubfolder]);
 
-  const applyStorageConfig = () => {
-    const resolvedDirType = pendingDirType === 'custom' ? 'documents' : pendingDirType;
-    setStorageConfig(resolvedDirType, pendingSubfolder);
+  const applyStorageConfig = useCallback(() => {
+    const dir = pendingDirTypeRef.current;
+    const resolvedDirType = dir === 'custom' ? 'documents' : dir;
+    setStorageConfig(resolvedDirType, pendingSubfolderRef.current);
     window.location.reload();
-  };
+  }, []);
 
   const [storagePickError, setStoragePickError] = useState('');
-  const handlePickFolder = async () => {
+  const handlePickFolder = useCallback(async () => {
     setStoragePickError('');
     try {
       await pickDirectory(); // saves URI to localStorage
@@ -759,14 +778,14 @@ export default function App() {
         setStoragePickError(e.message || 'Could not pick folder');
       }
     }
-  };
+  }, []);
 
-  const handleResetStorage = () => {
+  const handleResetStorage = useCallback(() => {
     setStorageConfig('documents', 'Iron Stats');
     setPendingDirType('documents');
     setPendingSubfolder('Iron Stats');
     window.location.reload();
-  };
+  }, []);
 
   // Dynamic sliding highlight for Navbar
   const tabNavRef = useRef(null);
@@ -903,20 +922,6 @@ export default function App() {
   const [showExerciseModal, setShowExerciseModal] = useState(false);
   const [editingExercise, setEditingExercise] = useState(null);
   const [editingOriginalName, setEditingOriginalName] = useState('');
-  const [exerciseForm, setExerciseForm] = useState({
-    name: '',
-    fatigue: 5.0,
-    load_coeff: 0.5,
-    load_multiplier: 1.0,
-    load_offset: 0.0,
-    is_isolation: false,
-    angle_model: null,
-    bench_angle: SM_BENCH_DEFAULT_ANGLE,
-    muscles: []
-  });
-  const [exerciseError, setExerciseError] = useState('');
-  const [editingCurveIndex, setEditingCurveIndex] = useState(null);
-  const [tensionSliderPos, setTensionSliderPos] = useState(50); // 0-100 ROM % for mobile scrubber
 
   const currentHasOverride = useMemo(() => {
     if (!showExerciseModal || !editingOriginalName) return false;
@@ -945,16 +950,34 @@ export default function App() {
     };
   }, []);
 
+  const backStateRef = useRef({
+    profileOpen,
+    selectedMetricDetail,
+    showNewProgramModal,
+    showExerciseModal,
+    showMobileSettings,
+  });
+  useEffect(() => {
+    backStateRef.current = {
+      profileOpen,
+      selectedMetricDetail,
+      showNewProgramModal,
+      showExerciseModal,
+      showMobileSettings,
+    };
+  }, [profileOpen, selectedMetricDetail, showNewProgramModal, showExerciseModal, showMobileSettings]);
+
   useEffect(() => {
     let cancelled = false;
     let backListener = null;
     CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-      if (profileOpen) window.dispatchEvent(new Event('close-profile-page'));
-      else if (selectedMetricDetail) window.dispatchEvent(new Event('close-metric-detail'));
-      else if (showNewProgramModal) setShowNewProgramModal(false);
-      else if (showExerciseModal) setShowExerciseModal(false);
+      const s = backStateRef.current;
+      if (s.profileOpen) window.dispatchEvent(new Event('close-profile-page'));
+      else if (s.selectedMetricDetail) window.dispatchEvent(new Event('close-metric-detail'));
+      else if (s.showNewProgramModal) setShowNewProgramModal(false);
+      else if (s.showExerciseModal) setShowExerciseModal(false);
       else if (storageDrawerRef.current.isOpen) resetStorageDrawer();
-      else if (showMobileSettings) {
+      else if (s.showMobileSettings) {
         setShowMobileSettings(false);
         resetStorageDrawer();
       }
@@ -972,7 +995,7 @@ export default function App() {
       cancelled = true;
       if (backListener) backListener.remove();
     };
-  }, [profileOpen, selectedMetricDetail, showNewProgramModal, showExerciseModal, showMobileSettings, resetStorageDrawer]);
+  }, [resetStorageDrawer]);
 
   const loadInitialData = useCallback((markSyncing = false) => {
     const reqId = ++loadRequestIdRef.current;
@@ -1069,13 +1092,18 @@ export default function App() {
     loadInitialData();
   }, [loadInitialData]);
 
-  // Parse logbook text whenever it changes or the exercises DB updates
+  // Parse logbook text only when Dashboard or Preview/Split needs updated workoutData; keep previous snapshot warm otherwise
+  const [syncedParseText, setSyncedParseText] = useState(debouncedLogbookText);
+  const shouldSyncWorkout = activeTab === 'dashboard' || (activeTab === 'editor' && (editorMode === 'preview' || editorMode === 'split'));
+  if (shouldSyncWorkout && syncedParseText !== debouncedLogbookText) {
+    setSyncedParseText(debouncedLogbookText);
+  }
   const workoutData = useMemo(() => {
-    if (debouncedLogbookText && exercisesDb.length > 0) {
-      return parseLogbook(debouncedLogbookText, exercisesDb);
+    if (syncedParseText && exercisesDb.length > 0) {
+      return parseLogbook(syncedParseText, exercisesDb);
     }
     return [];
-  }, [debouncedLogbookText, exercisesDb]);
+  }, [syncedParseText, exercisesDb]);
 
   const isManualLogbookMode = !editingProfileMd && editorType !== 'easy';
   const editorWeekRangeLabel = formatWeekRangeLabel(editorFilterWeekFrom, editorFilterWeekTo);
@@ -1218,7 +1246,7 @@ export default function App() {
 
 
   // Load a program's markdown content dynamically
-  const loadProgram = (progName, profName = activeProfileRef.current) => {
+  const loadProgram = useCallback((progName, profName = activeProfileRef.current) => {
     const reqId = ++loadRequestIdRef.current;
     setSyncStatus('syncing');
     const profQuery = profName ? `&profile=${encodeURIComponent(profName)}` : '';
@@ -1245,7 +1273,7 @@ export default function App() {
         setSyncStatus('error');
         setSyncError(err.message);
       });
-  };
+  }, [resetTextHistory]);
 
   const saveProfileMdContent = useCallback(async (textToSave) => {
     if (profileSaveTimeoutRef.current) {
@@ -1313,7 +1341,9 @@ export default function App() {
     }).catch(() => {});
   }, [editingProfileMd, saveProfileMdContent]);
 
-  const handleProfileSelect = async (profName) => {
+  const saveLogbookContentRef = useRef(null);
+
+  const handleProfileSelect = useCallback(async (profName) => {
     if (!profName || profName === activeProfileRef.current) return;
     const reqId = ++loadRequestIdRef.current;
     profileMdReqIdRef.current += 1;
@@ -1326,8 +1356,8 @@ export default function App() {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
-      if (currentProgramRef.current) {
-        await saveLogbookContent(logbookTextRef.current, currentProgramRef.current);
+      if (currentProgramRef.current && saveLogbookContentRef.current) {
+        await saveLogbookContentRef.current(logbookTextRef.current, currentProgramRef.current);
         if (reqId !== loadRequestIdRef.current) return;
       }
     }
@@ -1373,21 +1403,21 @@ export default function App() {
       setSyncStatus('error');
       setSyncError(err?.message || `Failed to switch to profile ${profName}`);
     }
-  };
+  }, [saveProfileMdContent, resetTextHistory, loadProgram]);
 
   // Handle program switching with auto-flush
-  const handleProgramChange = async (progName) => {
+  const handleProgramChange = useCallback(async (progName) => {
     if (!progName) return;
     setEditingProfileMd(false);
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
-      if (currentProgramRef.current) {
-        await saveLogbookContent(logbookTextRef.current, currentProgramRef.current);
+      if (currentProgramRef.current && saveLogbookContentRef.current) {
+        await saveLogbookContentRef.current(logbookTextRef.current, currentProgramRef.current);
       }
     }
     loadProgram(progName);
-  };
+  }, [loadProgram]);
 
   // Create a new program in the backend
   const handleCreateProgram = async () => {
@@ -1407,10 +1437,10 @@ export default function App() {
       return;
     }
 
-    if (saveTimeoutRef.current && currentProgramRef.current) {
+    if (saveTimeoutRef.current && currentProgramRef.current && saveLogbookContentRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
-      await saveLogbookContent(logbookTextRef.current, currentProgramRef.current);
+      await saveLogbookContentRef.current(logbookTextRef.current, currentProgramRef.current);
     }
 
     fetch('/api/programs', {
@@ -1439,221 +1469,68 @@ export default function App() {
   const handleOpenAddExercise = useCallback(() => {
     setEditingExercise(null);
     setEditingOriginalName('');
-    setEditingCurveIndex(null);
-    setMuscleSearch('');
-    setExerciseForm({
-      name: '',
-      fatigue: 5.0,
-      load_coeff: 0.5,
-      load_multiplier: 1.0,
-      load_offset: 0.0,
-      is_isolation: false,
-      angle_model: null,
-      bench_angle: SM_BENCH_DEFAULT_ANGLE,
-      muscles: []
-    });
-    setExerciseError('');
     setShowExerciseModal(true);
   }, []);
 
   const handleOpenEditExercise = useCallback((ex) => {
     setEditingExercise(ex);
     setEditingOriginalName(ex.name);
-    setEditingCurveIndex(null);
-    setMuscleSearch('');
-    setExerciseForm({
-      name: ex.name,
-      fatigue: ex.fatigue,
-      load_coeff: ex.load_coeff,
-      load_multiplier: ex.load_multiplier !== undefined ? ex.load_multiplier : 1.0,
-      load_offset: ex.load_offset !== undefined ? ex.load_offset : 0.0,
-      is_isolation: !!ex.is_isolation,
-      angle_model: ex.angle_model || null,
-      bench_angle: normalizeBenchAngle(ex.angle ?? ex.default_angle ?? SM_BENCH_DEFAULT_ANGLE),
-      muscles: musclesDistrToFormMuscles(ex.muscles_distr)
-    });
-    setExerciseError('');
     setShowExerciseModal(true);
   }, []);
 
-  const buildValidatedExercise = (name) => {
-    if (name.includes('|')) {
-      setExerciseError('Exercise name cannot contain "|".');
-      return null;
-    }
-
-    const fatigue = parseFloat(exerciseForm.fatigue);
-    const load_coeff = parseFloat(exerciseForm.load_coeff);
-    const load_multiplier = parseFloat(exerciseForm.load_multiplier);
-    const load_offset = parseFloat(exerciseForm.load_offset);
-
-    if (!Number.isFinite(fatigue) || fatigue < 0 || fatigue > 10) {
-      setExerciseError('Fatigue must be a number between 0 and 10.');
-      return null;
-    }
-    if (!Number.isFinite(load_coeff) || load_coeff < 0 || load_coeff > 2) {
-      setExerciseError('Load coefficient must be a number between 0 and 2.');
-      return null;
-    }
-    if (!Number.isFinite(load_multiplier) || load_multiplier <= 0) {
-      setExerciseError('Load multiplier must be strictly positive.');
-      return null;
-    }
-    if (!Number.isFinite(load_offset)) {
-      setExerciseError('Load offset must be a valid number.');
-      return null;
-    }
-
-    const musclesDistr = {};
-    let totalMag = 0.0;
-    for (const m of exerciseForm.muscles) {
-      const pct = Number(m.percentage);
-      if (!Number.isFinite(pct) || pct < 0.0) {
-        setExerciseError(`Muscle percentage for ${m.name} must be non-negative.`);
-        return null;
-      }
-      const x0 = m.x0 ?? 0.0;
-      const y0 = m.y0 ?? 1.0;
-      const x1 = m.x1 ?? 0.33;
-      const y1 = m.y1 ?? 1.0;
-      const x2 = m.x2 ?? 0.66;
-      const y2 = m.y2 ?? 1.0;
-      const x3 = m.x3 ?? 1.0;
-      const y3 = m.y3 ?? 1.0;
-      if (!(0.0 <= x0 && x0 < x1 && x1 < x2 && x2 < x3 && x3 <= 1.0)) {
-        setExerciseError(`Invalid ROM progression for ${m.name}: require 0 <= x0 < x1 < x2 < x3 <= 1.`);
-        return null;
-      }
-      if (Math.min(y0, y1, y2, y3) < 0.0) {
-        setExerciseError(`Negative tension control point for ${m.name}.`);
-        return null;
-      }
-      const mag = pct / 100.0;
-      musclesDistr[m.name] = {
-        x0, y0, x1, y1, x2, y2, x3, y3,
-        magnitude: mag
-      };
-      totalMag += mag;
-    }
-    if (totalMag <= 0.0) {
-      setExerciseError('Muscle distribution magnitudes must sum to a positive value.');
-      return null;
-    }
-    if (Math.abs(totalMag - 1.0) > 1e-12) {
-      for (const mName of Object.keys(musclesDistr)) {
-        musclesDistr[mName].magnitude /= totalMag;
-      }
-    }
-
-    const isParametricSmBench = exerciseForm.angle_model === SM_BENCH_ANGLE_MODEL
-      && name.toLowerCase() === 'sm bench';
-
-    return {
-      name,
-      ...(isParametricSmBench
-        ? {
-            angle_model: SM_BENCH_ANGLE_MODEL,
-            default_angle: normalizeBenchAngle(exerciseForm.bench_angle),
-            min_angle: SM_BENCH_MIN_ANGLE,
-            max_angle: SM_BENCH_MAX_ANGLE,
-          }
-        : {}),
-      fatigue,
-      load_coeff,
-      load_multiplier,
-      load_offset,
-      is_isolation: !!exerciseForm.is_isolation,
-      muscles_distr: musclesDistr
-    };
-  };
-
-  const handleSaveExercise = () => {
-    const name = exerciseForm.name.trim();
-    if (!name) {
-      setExerciseError('Exercise name is required.');
-      return;
-    }
-
-    const exists = exercisesDb.some(ex => ex.name.toLowerCase() === name.toLowerCase() && ex.name !== editingOriginalName);
-    if (exists) {
-      setExerciseError('An exercise with this name already exists.');
-      return;
-    }
-
-    if (exerciseForm.muscles.length === 0) {
-      setExerciseError('At least one muscle group must be selected.');
-      return;
-    }
-
-    if (exerciseForm.muscles.some(m => !Number.isFinite(Number(m.percentage)) || Number(m.percentage) < 0)) {
-      setExerciseError('Muscle percentages must be non-negative.');
-      return;
-    }
-
-    const totalPct = exerciseForm.muscles.reduce((sum, m) => sum + m.percentage, 0);
-    if (totalPct !== 100) {
-      setExerciseError(`Total muscle distribution must sum to exactly 100% (currently ${totalPct}%).`);
-      return;
-    }
-
-    const savedExercise = buildValidatedExercise(name);
-    if (!savedExercise) return;
-
-    let updatedList = [];
-    const existsInGlobalDb = editingOriginalName && exercisesDb.some(ex => ex.name === editingOriginalName);
-    if (existsInGlobalDb) {
-      updatedList = exercisesDb.map(ex => ex.name === editingOriginalName ? savedExercise : ex);
-    } else {
-      updatedList = [...exercisesDb, savedExercise];
-    }
+  const handleSaveExercise = useCallback(async (savedExercise, origName) => {
+    const name = savedExercise.name;
+    const existsInGlobalDb = origName && exercisesDb.some(ex => ex.name === origName);
+    const updatedList = existsInGlobalDb
+      ? exercisesDb.map(ex => ex.name === origName ? savedExercise : ex)
+      : [...exercisesDb, savedExercise];
 
     setSyncStatus('syncing');
-    fetch('/api/exercises', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedList)
-    })
-      .then(res => {
-        if (!res.ok) {
-          return res.json().then(data => { throw new Error(data.error || 'Failed to save exercise') });
-        }
-        return res.json();
-      })
-      .then(() => {
-        setExercisesDb(updatedList);
-        if (existsInGlobalDb && editingOriginalName && editingOriginalName.toLowerCase() !== name.toLowerCase()) {
-          const lines = logbookTextRef.current.split('\n');
-          let modified = false;
-          const updatedLines = lines.map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed.toLowerCase().startsWith('override:')) return line;
-            const match = trimmed.match(/^override:\s*([^|]+)(\|.*)$/i);
-            if (match && match[1].trim().toLowerCase() === editingOriginalName.toLowerCase()) {
-              modified = true;
-              return `override: ${name} ${match[2].trimStart()}`;
-            }
-            return line;
-          });
-          if (modified) {
-            const newText = updatedLines.join('\n');
-            setLogbookText(newText);
-            setDebouncedLogbookText(newText);
-            if (currentProgramRef.current) {
-              saveLogbookContent(newText, currentProgramRef.current);
-            }
+    try {
+      const res = await fetch('/api/exercises', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedList)
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to save exercise');
+      }
+      await res.json();
+      setExercisesDb(updatedList);
+      if (existsInGlobalDb && origName && origName.toLowerCase() !== name.toLowerCase()) {
+        const lines = logbookTextRef.current.split('\n');
+        let modified = false;
+        const updatedLines = lines.map((line) => {
+          const trimmed = line.trim();
+          if (!trimmed.toLowerCase().startsWith('override:')) return line;
+          const match = trimmed.match(/^override:\s*([^|]+)(\|.*)$/i);
+          if (match && match[1].trim().toLowerCase() === origName.toLowerCase()) {
+            modified = true;
+            return `override: ${name} ${match[2].trimStart()}`;
+          }
+          return line;
+        });
+        if (modified) {
+          const newText = updatedLines.join('\n');
+          setLogbookText(newText);
+          setDebouncedLogbookText(newText);
+          if (currentProgramRef.current) {
+            saveLogbookContentRef.current?.(newText, currentProgramRef.current);
           }
         }
-        setShowExerciseModal(false);
-        setSyncStatus('saved');
-        setSyncError('');
-      })
-      .catch(err => {
-        setSyncErrorKind('save');
-        setSyncStatus('error');
-        setSyncError(err.message);
-        setExerciseError(err.message);
-      });
-  };
+      }
+      setShowExerciseModal(false);
+      setSyncStatus('saved');
+      setSyncError('');
+      return '';
+    } catch (err) {
+      setSyncErrorKind('save');
+      setSyncStatus('error');
+      setSyncError(err.message);
+      return err.message;
+    }
+  }, [exercisesDb]);
 
   const handleDeleteExercise = (exerciseName) => {
     if (!window.confirm(`Are you sure you want to delete "${exerciseName}"?`)) {
@@ -1676,7 +1553,7 @@ export default function App() {
         const newText = filtered.join('\n');
         setLogbookText(newText);
         setDebouncedLogbookText(newText);
-        saveLogbookContent(newText, currentProgramRef.current);
+        saveLogbookContentRef.current?.(newText, currentProgramRef.current);
       }
     };
 
@@ -1712,42 +1589,11 @@ export default function App() {
       });
   };
 
-  const handleSaveExerciseForProgramOnly = () => {
-    if (!currentProgramRef.current) {
-      setExerciseError('Create or select a program before saving program-specific overrides.');
-      return;
-    }
-
-    const name = exerciseForm.name.trim();
-    if (!name) {
-      setExerciseError('Exercise name is required.');
-      return;
-    }
-
-    if (exerciseForm.muscles.length === 0) {
-      setExerciseError('At least one muscle group must be selected.');
-      return;
-    }
-
-    if (exerciseForm.muscles.some(m => !Number.isFinite(Number(m.percentage)) || Number(m.percentage) < 0)) {
-      setExerciseError('Muscle percentages must be non-negative.');
-      return;
-    }
-
-    const totalPct = exerciseForm.muscles.reduce((sum, m) => sum + m.percentage, 0);
-    if (totalPct !== 100) {
-      setExerciseError(`Total muscle distribution must sum to exactly 100% (currently ${totalPct}%).`);
-      return;
-    }
-
-    const validated = buildValidatedExercise(name);
-    if (!validated) return;
-    const { fatigue, load_coeff, load_multiplier, load_offset, is_isolation, muscles_distr: musclesDistr } = validated;
-
+  const handleSaveExerciseForProgramOnly = useCallback((validated, searchName) => {
+    const { name, fatigue, load_coeff, load_multiplier, load_offset, is_isolation, muscles_distr: musclesDistr } = validated;
     const overrideLine = `override: ${name} | fatigue=${fatigue} | load_coeff=${load_coeff} | load_multiplier=${load_multiplier} | load_offset=${load_offset} | is_isolation=${is_isolation} | muscles_distr=${JSON.stringify(musclesDistr)}`;
 
-    const lines = logbookText.split('\n');
-    const searchName = editingOriginalName || name;
+    const lines = logbookTextRef.current.split('\n');
     const existingIdx = lines.findIndex(line => {
       const trimmed = line.trim();
       if (!trimmed.toLowerCase().startsWith('override:')) return false;
@@ -1775,20 +1621,18 @@ export default function App() {
 
     setLogbookText(newText);
     setDebouncedLogbookText(newText);
-    saveLogbookContent(newText, currentProgramRef.current);
+    saveLogbookContentRef.current?.(newText, currentProgramRef.current);
     setShowExerciseModal(false);
-  };
+  }, []);
 
-  const handleRemoveOverride = () => {
+  const handleRemoveOverride = useCallback((searchName) => {
     if (!currentProgramRef.current) {
       setShowExerciseModal(false);
       return;
     }
-
-    const searchName = editingOriginalName || exerciseForm.name.trim();
     if (!searchName) return;
 
-    const lines = logbookText.split('\n');
+    const lines = logbookTextRef.current.split('\n');
     const existingIdx = lines.findIndex(line => {
       const trimmed = line.trim();
       if (!trimmed.toLowerCase().startsWith('override:')) return false;
@@ -1802,14 +1646,15 @@ export default function App() {
       const newText = lines.join('\n');
       setLogbookText(newText);
       setDebouncedLogbookText(newText);
-      saveLogbookContent(newText, currentProgramRef.current);
+      saveLogbookContentRef.current?.(newText, currentProgramRef.current);
     }
     setShowExerciseModal(false);
-  };
+  }, []);
 
 
   // Handle manual / debounced auto-saving to [program].md
-  const saveLogbookContent = useCallback((newText, progName = currentProgramRef.current) => {
+  const saveLogbookContent = useCallback((newText, progNameArg, shouldFormat = true) => {
+    const progName = progNameArg !== undefined ? progNameArg : currentProgramRef.current;
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
@@ -1820,22 +1665,22 @@ export default function App() {
       setSyncError('No program selected. Create a program first.');
       return Promise.resolve();
     }
-    const formattedText = formatLogbookSpaces(newText);
-    if (formattedText !== newText && progName === currentProgramRef.current) {
+    const textToPersist = shouldFormat ? formatLogbookSpaces(newText) : newText;
+    if (shouldFormat && textToPersist !== newText && progName === currentProgramRef.current) {
       skipNextHistoryPushRef.current = true;
       setLocalFilteredEdit((prev) =>
-        prev && prev.mergedText === newText ? { ...prev, mergedText: formattedText } : prev
+        prev && prev.mergedText === newText ? { ...prev, mergedText: textToPersist } : prev
       );
-      setLogbookText(formattedText);
-      setCommittedHistoryText(formattedText);
+      setLogbookText(textToPersist);
+      setCommittedHistoryText(textToPersist);
     }
-    setSyncStatus('syncing');
+    setSyncStatus(prev => (prev === 'syncing' ? prev : 'syncing'));
     const prof = activeProfileRef.current;
     const profQuery = prof ? `&profile=${encodeURIComponent(prof)}` : '';
     return fetch(`/api/logbook?program=${encodeURIComponent(progName)}${profQuery}`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: formattedText
+      body: textToPersist
     })
       .then(res => {
         if (!res.ok) throw new Error('Server returned error status');
@@ -1854,11 +1699,11 @@ export default function App() {
 
   const scheduleDebouncedSave = useCallback((textToSave) => {
     const progAtEdit = currentProgramRef.current;
-    setSyncStatus('syncing');
+    setSyncStatus(prev => (prev === 'syncing' ? prev : 'syncing'));
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => {
       saveTimeoutRef.current = null;
-      saveLogbookContent(textToSave, progAtEdit);
+      saveLogbookContent(textToSave, progAtEdit, false);
     }, 1500);
   }, [saveLogbookContent]);
 
@@ -1904,8 +1749,58 @@ export default function App() {
   }, [hasAnyEditorFilter, editorWeeksList, editorFilterSession, editorFilterWeekFrom, editorFilterWeekTo, handleManualLogbookChange]);
 
   useEffect(() => {
+    saveLogbookContentRef.current = saveLogbookContent;
     scheduleSaveRef.current = scheduleDebouncedSave;
-  }, [scheduleDebouncedSave]);
+  }, [saveLogbookContent, scheduleDebouncedSave]);
+
+  const desktopSettingsProps = useMemo(() => ({
+    editorType,
+    setEditorType,
+    editorMode,
+    setEditorMode,
+    appPalette,
+    setAppPalette,
+    APP_PALETTES,
+    secAccentPalette,
+    setSecAccentPalette,
+    dashboardPalette,
+    setDashboardPalette,
+    bgPalette,
+    setBgPalette,
+    BG_PALETTES,
+    secPalette,
+    setSecPalette,
+    SEC_PALETTES,
+    storageDrawerRef,
+    getStorageConfig,
+    handlePickFolder,
+    storagePickError,
+    handleResetStorage,
+    pendingDirType,
+    setPendingDirType,
+    pendingSubfolder,
+    setPendingSubfolder,
+    applyStorageConfig,
+    dateFormat,
+    setDateFormat,
+    appUpdater,
+  }), [
+    editorType,
+    editorMode,
+    appPalette,
+    secAccentPalette,
+    dashboardPalette,
+    bgPalette,
+    secPalette,
+    handlePickFolder,
+    storagePickError,
+    handleResetStorage,
+    pendingDirType,
+    pendingSubfolder,
+    applyStorageConfig,
+    dateFormat,
+    appUpdater,
+  ]);
 
   return (
     <div className={`app-container${isKeyboardOpen ? ' keyboard-open' : ''}`}>
@@ -1926,38 +1821,7 @@ export default function App() {
           setShowNewProgramModal={setShowNewProgramModal}
           syncStatus={syncStatus}
           editingProfileMd={editingProfileMd}
-          settingsProps={{
-            editorType,
-            setEditorType,
-            editorMode,
-            setEditorMode,
-            appPalette,
-            setAppPalette,
-            APP_PALETTES,
-            secAccentPalette,
-            setSecAccentPalette,
-            dashboardPalette,
-            setDashboardPalette,
-            bgPalette,
-            setBgPalette,
-            BG_PALETTES,
-            secPalette,
-            setSecPalette,
-            SEC_PALETTES,
-            storageDrawerRef,
-            getStorageConfig,
-            handlePickFolder,
-            storagePickError,
-            handleResetStorage,
-            pendingDirType,
-            setPendingDirType,
-            pendingSubfolder,
-            setPendingSubfolder,
-            applyStorageConfig,
-            dateFormat,
-            setDateFormat,
-            appUpdater,
-          }}
+          settingsProps={desktopSettingsProps}
         />
       )}
 
@@ -2033,6 +1897,7 @@ export default function App() {
           </button>
 
           {/* Header Controls inside lateral menu for Mobile */}
+          {isMobile && showMobileSettings && (
           <div className="header-controls">
             <div className="palette-settings-container" style={{ width: '100%', marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <SettingsPanel
@@ -2078,6 +1943,7 @@ export default function App() {
               />
             </div>
           </div>
+          )}
         </div>
       </header>
 
@@ -2488,21 +2354,14 @@ export default function App() {
       {showExerciseModal && (
         <Suspense fallback={null}>
           <ExerciseModal
+            key={editingOriginalName || '__new__'}
             showExerciseModal={showExerciseModal}
             setShowExerciseModal={setShowExerciseModal}
             editingExercise={editingExercise}
+            editingOriginalName={editingOriginalName}
+            exercisesDb={exercisesDb}
             handleDeleteExercise={handleDeleteExercise}
-            exerciseForm={exerciseForm}
-            setExerciseForm={setExerciseForm}
-            exerciseError={exerciseError}
-            setExerciseError={setExerciseError}
             isMobile={isMobile}
-            tensionSliderPos={tensionSliderPos}
-            setTensionSliderPos={setTensionSliderPos}
-            editingCurveIndex={editingCurveIndex}
-            setEditingCurveIndex={setEditingCurveIndex}
-            muscleSearch={muscleSearch}
-            setMuscleSearch={setMuscleSearch}
             currentHasOverride={currentHasOverride}
             handleRemoveOverride={handleRemoveOverride}
             handleSaveExerciseForProgramOnly={handleSaveExerciseForProgramOnly}
@@ -2517,7 +2376,7 @@ export default function App() {
       {!showMobileSettings && (() => {
         const navOffsetPx = ['stopwatch', 'editor', 'dashboard', 'db', 'generator'].indexOf(activeTab) * 52;
         return (
-          <div className={`mobile-bottom-nav${isKeyboardOpen ? ' keyboard-open' : ''}`}>
+          <div ref={bottomNavRef} className={`mobile-bottom-nav${isKeyboardOpen ? ' keyboard-open' : ''}`}>
             <button
               className={`bottom-nav-btn ${activeTab === 'stopwatch' ? 'active' : ''}`}
               onClick={() => scrollToTab('stopwatch')}
