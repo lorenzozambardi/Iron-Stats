@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/refs */
 import { memo, useMemo, useCallback, useRef, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { foldGutter } from '@codemirror/language';
+import { codeFolding, foldGutter } from '@codemirror/language';
 import { Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { autocompletion } from '@codemirror/autocomplete';
@@ -75,14 +75,20 @@ const editorTheme = EditorView.theme({
     padding: '0 4px',
     marginLeft: '4px',
     cursor: 'pointer',
-    fontFamily: 'inherit',
-    fontSize: '1.15em',
-    fontWeight: '700',
-    letterSpacing: '1px',
     lineHeight: '1',
     display: 'inline-flex',
     alignItems: 'center',
-    verticalAlign: 'baseline'
+    gap: '0.18em',
+    verticalAlign: 'middle'
+  },
+  '.cm-foldPlaceholder-dot': {
+    width: '0.22em',
+    height: '0.22em',
+    borderRadius: '50%',
+    backgroundColor: 'currentColor',
+    display: 'inline-block',
+    pointerEvents: 'none',
+    flexShrink: 0
   },
   '.cm-activeLine': {
     backgroundColor: 'rgba(255, 255, 255, 0.03)'
@@ -107,6 +113,22 @@ const editorTheme = EditorView.theme({
     color: 'var(--accent-primary, #818cf8) !important'
   }
 }, { dark: true });
+
+const foldPlaceholderExtension = codeFolding({
+  placeholderDOM: (view, onclick) => {
+    const el = document.createElement('span');
+    el.className = 'cm-foldPlaceholder';
+    el.setAttribute('aria-label', view.state.phrase('folded code'));
+    el.title = view.state.phrase('unfold');
+    el.onclick = onclick;
+    for (let i = 0; i < 3; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'cm-foldPlaceholder-dot';
+      el.appendChild(dot);
+    }
+    return el;
+  }
+});
 
 const foldGutterExtension = foldGutter({
   markerDOM: (open) => {
@@ -274,6 +296,7 @@ function FoldableEditor({
   const extensions = useMemo(() => [
     foldMapField,
     customFoldService,
+    foldPlaceholderExtension,
     foldGutterExtension,
     syntaxExtension,
     EditorView.lineWrapping,
