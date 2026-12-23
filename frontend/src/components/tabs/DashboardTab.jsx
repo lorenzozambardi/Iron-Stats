@@ -1415,8 +1415,8 @@ const DashboardTab = ({
                     marginBottom: isFilterPanelOpen ? (isMobile ? '8px' : '16px') : '0px',
                     overflow: 'hidden',
                     borderRadius: 'var(--card-radius)',
-                    willChange: 'height, opacity',
-                    transition: 'height 350ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease, margin-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1)',
+                    transform: isFilterPanelOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, -6px, 0)',
+                    transition: 'opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                     pointerEvents: isFilterPanelOpen ? 'auto' : 'none',
                   }}>
                   <div ref={filterContentRef} style={{

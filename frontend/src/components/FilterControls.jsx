@@ -467,14 +467,14 @@ export const DualWeekSlider = ({
               style={{
                 position: 'absolute',
                 left: `${leftPct}%`,
-                width: draggingThumb === 'from' ? '18px' : '14px',
-                height: draggingThumb === 'from' ? '18px' : '14px',
+                width: '14px',
+                height: '14px',
                 borderRadius: '50%',
                 background: 'var(--text-primary)',
                 border: `2px solid ${accentColor}`,
                 boxShadow: '0 1px 6px rgba(0,0,0,0.6)',
-                transform: 'translateX(-50%)',
-                transition: draggingThumb === 'from' ? 'none' : 'left 100ms ease, width 100ms ease, height 100ms ease',
+                transform: `translateX(-50%) scale(${draggingThumb === 'from' ? 1.28 : 1})`,
+                transition: draggingThumb === 'from' ? 'none' : 'transform 100ms ease',
                 zIndex: draggingThumb === 'from' ? 5 : (prioritizeFrom ? 4 : 3),
                 cursor: 'grab'
               }}
@@ -487,14 +487,14 @@ export const DualWeekSlider = ({
               style={{
                 position: 'absolute',
                 left: `${rightPct}%`,
-                width: draggingThumb === 'to' ? '18px' : '14px',
-                height: draggingThumb === 'to' ? '18px' : '14px',
+                width: '14px',
+                height: '14px',
                 borderRadius: '50%',
                 background: 'var(--text-primary)',
                 border: `2px solid ${accentColor}`,
                 boxShadow: '0 1px 6px rgba(0,0,0,0.6)',
-                transform: 'translateX(-50%)',
-                transition: draggingThumb === 'to' ? 'none' : 'left 100ms ease, width 100ms ease, height 100ms ease',
+                transform: `translateX(-50%) scale(${draggingThumb === 'to' ? 1.28 : 1})`,
+                transition: draggingThumb === 'to' ? 'none' : 'transform 100ms ease',
                 zIndex: draggingThumb === 'to' ? 5 : (prioritizeFrom ? 2 : 3),
                 cursor: 'grab'
               }}

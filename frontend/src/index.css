@@ -238,7 +238,7 @@ h1, h2, h3, h4, h5, h6 {
 .status-dot.syncing {
   background-color: var(--accent-secondary);
   box-shadow: 0 0 8px var(--accent-secondary);
-  animation: pulse 1.5s infinite;
+  animation: pulse 1.5s ease-in-out 3;
 }
 
 .status-dot.error {
@@ -276,7 +276,6 @@ h1, h2, h3, h4, h5, h6 {
   max-width: 100%;
   flex-shrink: 0;
   scroll-snap-align: start;
-  scroll-snap-stop: always; /* Prevent skipping pages on fast swipe */
   height: 100%;
   overflow-y: auto; /* Allow internal vertical scrolling */
   overflow-x: hidden; /* Prevent horizontal scrolling inside the view */
@@ -1231,7 +1230,7 @@ input::-webkit-list-button {
   background: var(--bg-secondary);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
 }
 .badge.info-btn:hover {
@@ -1270,7 +1269,6 @@ input::-webkit-list-button {
 
 .select-control {
   background-color: var(--bg-secondary);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -1446,23 +1444,23 @@ input::-webkit-list-button {
   min-height: 0;
 }
 
-/* Collapsible editor filter bar (CSS Grid 0fr -> 1fr avoids stale JS heights and clipped shadows) */
+/* Collapsible editor filter bar */
 .editor-filter-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
+  display: none;
   opacity: 0;
   margin-bottom: 0;
   flex-shrink: 0;
   pointer-events: none;
-  transition:
-    grid-template-rows 350ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 280ms ease,
-    margin-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translate3d(0, -6px, 0);
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .editor-filter-collapse.is-open {
+  display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
   margin-bottom: 12px;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
 }
 .editor-filter-collapse-inner {
   overflow: hidden;
@@ -1964,7 +1962,6 @@ input::-webkit-list-button {
   align-items: center;
   gap: 8px;
   background: var(--bg-secondary);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   padding: 4px 10px 4px 14px;
   border-radius: var(--button-radius);
@@ -2436,6 +2433,21 @@ input::-webkit-list-button {
     box-sizing: border-box !important;
     box-shadow: none !important;
   }
+
+  .glass-card,
+  .tab-nav,
+  .autocomplete-container,
+  .modal-overlay,
+  .modal-card,
+  .info-tooltip {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-card,
+  .autocomplete-container,
+  .info-tooltip {
+    background: var(--bg-secondary);
+  }
   
   .mobile-burger-btn {
     width: 44px;
@@ -2491,14 +2503,9 @@ input::-webkit-list-button {
   .editor-tab-workspace .editor-split-container {
     box-sizing: border-box;
     padding-top: 0;
-    transition: padding-top 350ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .editor-tab-workspace.has-editor-filters-open .editor-split-container {
     padding-top: calc(72px + var(--editor-filter-height, 0px));
-  }
-  .editor-tab-workspace .foldable-editor-root .cm-content,
-  .editor-tab-workspace .preview-container {
-    transition: padding-top 350ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .editor-tab-workspace.has-editor-filters-open .foldable-editor-root .cm-content,
   .editor-tab-workspace.has-editor-filters-open .preview-container {
@@ -2527,6 +2534,21 @@ input::-webkit-list-button {
     border-radius: 0 !important;
     border: none !important;
     box-shadow: none !important;
+  }
+
+  .glass-card,
+  .tab-nav,
+  .autocomplete-container,
+  .modal-overlay,
+  .modal-card,
+  .info-tooltip {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-card,
+  .autocomplete-container,
+  .info-tooltip {
+    background: var(--bg-secondary);
   }
   .glass-card-body {
     padding-left: 8px !important;
@@ -2580,6 +2602,21 @@ input::-webkit-list-button {
   .editor-split-container.mode-split .preview-exercise-card:not(.active) {
     background: var(--bg-primary) !important;
     box-shadow: none !important;
+  }
+
+  .glass-card,
+  .tab-nav,
+  .autocomplete-container,
+  .modal-overlay,
+  .modal-card,
+  .info-tooltip {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-card,
+  .autocomplete-container,
+  .info-tooltip {
+    background: var(--bg-secondary);
   }
   .editor-split-container.mode-split .preview-exercise-card.active {
     background: var(--accent-primary-subtle) !important;
@@ -3386,7 +3423,7 @@ input::-webkit-list-button {
   overflow: hidden;
   max-width: 130px;
   opacity: 1;
-  transition: max-width 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  transition: opacity 0.14s ease;
 }
 
 .mobile-editor-mode-group.is-collapsed {
@@ -3689,7 +3726,7 @@ input::-webkit-list-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: background-color 0.2s, color 0.2s, opacity 0.2s;
 }
 
 .easy-icon-btn:hover {
@@ -3742,7 +3779,7 @@ input::-webkit-list-button {
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
 }
 
 .btn-easy-add.primary {
@@ -3777,7 +3814,7 @@ input::-webkit-list-button {
   border-radius: var(--button-radius);
   cursor: pointer;
   font-size: 0.8rem;
-  transition: all 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
   align-self: flex-start;
   margin-top: 4px;
 }
@@ -4332,8 +4369,7 @@ input::-webkit-list-button {
 .settings-storage-collapse {
   overflow: hidden;
   contain: layout style;
-  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
-  will-change: height, opacity;
+  transition: opacity 180ms ease;
 }
 
 .settings-storage-drawer {
@@ -4951,9 +4987,7 @@ input::-webkit-list-button {
   max-width: 440px;
   margin: 0 auto;
   z-index: 950;
-  background: rgba(18, 18, 18, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(18, 18, 18, 0.98);
   border: 1px solid color-mix(in srgb, var(--accent-primary) 50%, rgba(255, 255, 255, 0.14));
   border-radius: var(--card-radius);
   padding: 10px 14px;
@@ -5164,16 +5198,12 @@ input::-webkit-list-button {
   height: 1.15em;
   line-height: 1.15em;
   overflow: hidden;
-  contain: paint;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 
 .rolling-digit-strip {
   display: flex;
   flex-direction: column;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 .rolling-digit-cell {

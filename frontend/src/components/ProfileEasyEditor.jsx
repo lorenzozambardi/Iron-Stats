@@ -478,8 +478,7 @@ export default function ProfileEasyEditor({ profile, onChange, dateFormat = 'dd/
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.7)',
-            backdropFilter: 'blur(4px)',
+            background: 'rgba(0, 0, 0, 0.78)',
             zIndex: 10010,
             display: 'flex',
             alignItems: 'center',
