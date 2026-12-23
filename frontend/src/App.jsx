@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, startTransition, useOptimistic } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense, startTransition, useOptimistic } from 'react';
 import 'katex/dist/katex.min.css';
 import {
   Save,
@@ -64,6 +64,26 @@ const ExerciseModal = lazy(() => import('./components/ExerciseModal').then(m => 
 
 const CHART_COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
 
+const isValidHexColor = (val) => typeof val === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val);
+
+const srgbToLinear = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+
+const getContrastColor = (hex) => {
+  if (!isValidHexColor(hex)) return 'var(--white)';
+  const full = (hex.length === 4
+    ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+    : hex).toLowerCase();
+  if (full === '#6b6055') return '#090909';
+  const r = srgbToLinear(parseInt(full.slice(1, 3), 16) / 255);
+  const g = srgbToLinear(parseInt(full.slice(3, 5), 16) / 255);
+  const b = srgbToLinear(parseInt(full.slice(5, 7), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const darkLum = 0.2126 * srgbToLinear(9 / 255) + 0.7152 * srgbToLinear(9 / 255) + 0.0722 * srgbToLinear(9 / 255);
+  const contrastWhite = 1.05 / (lum + 0.05);
+  const contrastDark = (lum + 0.05) / (darkLum + 0.05);
+  return contrastDark > contrastWhite ? '#090909' : 'var(--white)';
+};
+
 const APP_PALETTES = [
   { id: 'red', color: '#ef4444', glow: 'rgba(239, 68, 68, 0.25)', label: 'Red' },
   { id: 'rose', color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.25)', label: 'Rose' },
@@ -79,10 +99,19 @@ const APP_PALETTES = [
   { id: 'indigo', color: '#6366f1', glow: 'rgba(99, 102, 241, 0.25)', label: 'Indigo' },
   { id: 'violet', color: '#8b5cf6', glow: 'rgba(139, 92, 246, 0.25)', label: 'Violet' },
   { id: 'fuchsia', color: '#d946ef', glow: 'rgba(217, 70, 239, 0.25)', label: 'Fuchsia' },
-  { id: 'slate', color: '#64748b', glow: 'rgba(100, 116, 139, 0.25)', label: 'Slate' }
-];
-
-const isValidHexColor = (val) => typeof val === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val);
+  { id: 'slate', color: '#64748b', glow: 'rgba(100, 116, 139, 0.25)', label: 'Slate' },
+  // Warm editorial palette (matches editor syntax tokens)
+  { id: 'warm-ivory', color: '#f7f0e4', glow: 'rgba(247, 240, 228, 0.25)', label: 'Ivory', group: 'warm' },
+  { id: 'warm-honey', color: '#e8bc84', glow: 'rgba(232, 188, 132, 0.25)', label: 'Honey', group: 'warm' },
+  { id: 'warm-brass', color: '#cfa96c', glow: 'rgba(207, 169, 108, 0.25)', label: 'Brass', group: 'warm' },
+  { id: 'warm-copper', color: '#cf8f63', glow: 'rgba(207, 143, 99, 0.25)', label: 'Copper', group: 'warm' },
+  { id: 'warm-clay', color: '#c97863', glow: 'rgba(201, 120, 99, 0.25)', label: 'Clay', group: 'warm' },
+  { id: 'warm-sandstone', color: '#b0a293', glow: 'rgba(176, 162, 147, 0.25)', label: 'Sandstone', group: 'warm' },
+  { id: 'warm-taupe', color: '#968778', glow: 'rgba(150, 135, 120, 0.25)', label: 'Taupe', group: 'warm' },
+  { id: 'warm-umber', color: '#87796b', glow: 'rgba(135, 121, 107, 0.25)', label: 'Umber', group: 'warm' },
+  { id: 'warm-stone', color: '#7c7064', glow: 'rgba(124, 112, 100, 0.25)', label: 'Stone', group: 'warm' },
+  { id: 'warm-ash', color: '#6b6055', glow: 'rgba(107, 96, 85, 0.25)', label: 'Ash', group: 'warm' },
+].map((item) => ({ ...item, contrast: getContrastColor(item.color) }));
 
 const hexToRgba = (hex, alpha) => {
   let r = 0, g = 0, b = 0;
@@ -159,14 +188,31 @@ export default function App() {
   const [bgPalette, setBgPalette] = useState(() => localStorage.getItem('bg-palette') || 'black');
   const [secPalette, setSecPalette] = useState(() => localStorage.getItem('sec-palette') || 'darkest');
   const [secAccentPalette, setSecAccentPalette] = useState(() => localStorage.getItem('sec-accent-palette') || 'cyan');
+  const [dashboardPalette, setDashboardPalette] = useState(() => (
+    localStorage.getItem('dashboard-palette') === 'multicolor' ? 'multicolor' : 'warm'
+  ));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
+    root.dataset.dashboardPalette = dashboardPalette;
+    localStorage.setItem('dashboard-palette', dashboardPalette);
     const p = APP_PALETTES.find(x => x.id === appPalette);
     if (p) {
       root.style.setProperty('--accent-primary', p.color);
       root.style.setProperty('--accent-primary-glow', p.glow);
       root.style.setProperty('--accent-primary-subtle', hexToRgba(p.color, 0.1));
+      root.style.setProperty('--accent-primary-contrast', p.contrast);
+      if (p.group === 'warm' && dashboardPalette === 'warm') {
+        root.style.setProperty('--dash-accent-primary', p.color);
+        root.style.setProperty('--dash-accent-primary-glow', p.glow);
+        root.style.setProperty('--dash-accent-primary-subtle', hexToRgba(p.color, 0.1));
+        root.style.setProperty('--dash-accent-primary-contrast', p.contrast);
+      } else {
+        root.style.removeProperty('--dash-accent-primary');
+        root.style.removeProperty('--dash-accent-primary-glow');
+        root.style.removeProperty('--dash-accent-primary-subtle');
+        root.style.removeProperty('--dash-accent-primary-contrast');
+      }
       localStorage.setItem('app-palette', appPalette);
     }
     
@@ -212,9 +258,19 @@ export default function App() {
       root.style.setProperty('--accent-secondary', sp.color);
       root.style.setProperty('--accent-secondary-glow', sp.glow);
       root.style.setProperty('--accent-secondary-subtle', hexToRgba(sp.color, 0.1));
+      root.style.setProperty('--accent-secondary-contrast', sp.contrast);
+      if (sp.group === 'warm' && dashboardPalette === 'warm') {
+        root.style.setProperty('--dash-accent-secondary', sp.color);
+        root.style.setProperty('--dash-accent-secondary-glow', sp.glow);
+        root.style.setProperty('--dash-accent-secondary-subtle', hexToRgba(sp.color, 0.12));
+      } else {
+        root.style.removeProperty('--dash-accent-secondary');
+        root.style.removeProperty('--dash-accent-secondary-glow');
+        root.style.removeProperty('--dash-accent-secondary-subtle');
+      }
       localStorage.setItem('sec-accent-palette', secAccentPalette);
     }
-  }, [appPalette, bgPalette, secPalette, secAccentPalette]);
+  }, [appPalette, bgPalette, secPalette, secAccentPalette, dashboardPalette]);
 
   // History State for Undo/Redo
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -442,6 +498,7 @@ export default function App() {
   // Swipeable views container ref
   const swipeContainerRef = useRef(null);
   const bottomNavIndicatorRef = useRef(null);
+  const bottomNavIndicatorIconsRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
   const isScrollingToTab = useRef(false);
   const scrollTabTimeout = useRef(null);
@@ -491,6 +548,9 @@ export default function App() {
     if (isTouchingRef.current || !swipeContainerRef.current) return;
     if (bottomNavIndicatorRef.current) {
       bottomNavIndicatorRef.current.style.transition = '';
+    }
+    if (bottomNavIndicatorIconsRef.current) {
+      bottomNavIndicatorIconsRef.current.style.transition = '';
     }
     const container = swipeContainerRef.current;
     const width = container.clientWidth;
@@ -567,10 +627,15 @@ export default function App() {
       dismissVirtualKeyboard(true);
     }
     
-    // Dynamically track the finger
+    // Dynamically track the finger; counter-translate the clipped contrast icon row so overlap matches the circle arc
+    const offsetPx = exactIndex * 52;
     if (bottomNavIndicatorRef.current) {
       bottomNavIndicatorRef.current.style.transition = 'none'; // Ensure no transition during swipe
-      bottomNavIndicatorRef.current.style.transform = `translateX(${exactIndex * 52}px)`;
+      bottomNavIndicatorRef.current.style.transform = `translateX(${offsetPx}px)`;
+    }
+    if (bottomNavIndicatorIconsRef.current) {
+      bottomNavIndicatorIconsRef.current.style.transition = 'none';
+      bottomNavIndicatorIconsRef.current.style.transform = `translateX(${-offsetPx}px)`;
     }
     
     // Do NOT commit tab changes while user's finger is on the screen
@@ -617,11 +682,19 @@ export default function App() {
           if (bottomNavIndicatorRef.current) {
             bottomNavIndicatorRef.current.style.transition = '';
           }
+          if (bottomNavIndicatorIconsRef.current) {
+            bottomNavIndicatorIconsRef.current.style.transition = '';
+          }
         }, 50); // clear flag quickly since it's instant
 
+        const offsetPx = index * 52;
         if (bottomNavIndicatorRef.current) {
           bottomNavIndicatorRef.current.style.transition = 'none'; // Instant
-          bottomNavIndicatorRef.current.style.transform = `translateX(${index * 52}px)`;
+          bottomNavIndicatorRef.current.style.transform = `translateX(${offsetPx}px)`;
+        }
+        if (bottomNavIndicatorIconsRef.current) {
+          bottomNavIndicatorIconsRef.current.style.transition = 'none';
+          bottomNavIndicatorIconsRef.current.style.transform = `translateX(${-offsetPx}px)`;
         }
         
         // Immediately update icon colors via DOM to prevent lag from deferred React state
@@ -1854,6 +1927,8 @@ export default function App() {
             APP_PALETTES,
             secAccentPalette,
             setSecAccentPalette,
+            dashboardPalette,
+            setDashboardPalette,
             bgPalette,
             setBgPalette,
             BG_PALETTES,
@@ -1960,6 +2035,8 @@ export default function App() {
                 APP_PALETTES={APP_PALETTES}
                 secAccentPalette={secAccentPalette}
                 setSecAccentPalette={setSecAccentPalette}
+                dashboardPalette={dashboardPalette}
+                setDashboardPalette={setDashboardPalette}
                 bgPalette={bgPalette}
                 setBgPalette={setBgPalette}
                 BG_PALETTES={BG_PALETTES}
@@ -2301,6 +2378,7 @@ export default function App() {
           setProfileOpen={setProfileOpen}
           dateFormat={dateFormat}
           activeProfile={activeProfile}
+          dashboardPalette={dashboardPalette}
         />
         {/* TAB CONTENT: EXERCISE DATABASE */}
         <DatabaseTab
@@ -2409,45 +2487,61 @@ export default function App() {
       )}
 
       {/* Mobile Bottom Navigation Bar */}
-      {!showMobileSettings && (
-        <div className={`mobile-bottom-nav${isKeyboardOpen ? ' keyboard-open' : ''}`}>
-        <div 
-          className="mobile-bottom-nav-indicator" 
-          ref={bottomNavIndicatorRef}
-          style={{ transform: `translateX(${['stopwatch', 'editor', 'dashboard', 'db', 'generator'].indexOf(activeTab) * 52}px)` }} 
-        />
-        <button 
-          className={`bottom-nav-btn ${activeTab === 'stopwatch' ? 'active' : ''}`}
-          onClick={() => scrollToTab('stopwatch')}
-        >
-          <Timer size={20} />
-        </button>
-        <button 
-          className={`bottom-nav-btn ${activeTab === 'editor' ? 'active' : ''}`}
-          onClick={() => scrollToTab('editor')}
-        >
-          <Edit size={20} />
-        </button>
-        <button 
-          className={`bottom-nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => scrollToTab('dashboard')}
-        >
-          <BarChart3 size={20} />
-        </button>
-        <button 
-          className={`bottom-nav-btn ${activeTab === 'db' ? 'active' : ''}`}
-          onClick={() => scrollToTab('db')}
-        >
-          <Search size={20} />
-        </button>
-        <button 
-          className={`bottom-nav-btn ${activeTab === 'generator' ? 'active' : ''}`}
-          onClick={() => scrollToTab('generator')}
-        >
-          <Bot size={20} />
-        </button>
-        </div>
-      )}
+      {!showMobileSettings && (() => {
+        const navOffsetPx = ['stopwatch', 'editor', 'dashboard', 'db', 'generator'].indexOf(activeTab) * 52;
+        return (
+          <div className={`mobile-bottom-nav${isKeyboardOpen ? ' keyboard-open' : ''}`}>
+            <button
+              className={`bottom-nav-btn ${activeTab === 'stopwatch' ? 'active' : ''}`}
+              onClick={() => scrollToTab('stopwatch')}
+            >
+              <Timer size={20} />
+            </button>
+            <button
+              className={`bottom-nav-btn ${activeTab === 'editor' ? 'active' : ''}`}
+              onClick={() => scrollToTab('editor')}
+            >
+              <Edit size={20} />
+            </button>
+            <button
+              className={`bottom-nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
+              onClick={() => scrollToTab('dashboard')}
+            >
+              <BarChart3 size={20} />
+            </button>
+            <button
+              className={`bottom-nav-btn ${activeTab === 'db' ? 'active' : ''}`}
+              onClick={() => scrollToTab('db')}
+            >
+              <Search size={20} />
+            </button>
+            <button
+              className={`bottom-nav-btn ${activeTab === 'generator' ? 'active' : ''}`}
+              onClick={() => scrollToTab('generator')}
+            >
+              <Bot size={20} />
+            </button>
+            <div
+              className="mobile-bottom-nav-indicator"
+              ref={bottomNavIndicatorRef}
+              aria-hidden="true"
+              style={{ transform: `translateX(${navOffsetPx}px)` }}
+            >
+              <div
+                className="mobile-bottom-nav-indicator-icons"
+                ref={bottomNavIndicatorIconsRef}
+                style={{ transform: `translateX(${-navOffsetPx}px)` }}
+              >
+                <span className="mobile-bottom-nav-indicator-icon"><Timer size={20} /></span>
+                <span className="mobile-bottom-nav-indicator-icon"><Edit size={20} /></span>
+                <span className="mobile-bottom-nav-indicator-icon"><BarChart3 size={20} /></span>
+                <span className="mobile-bottom-nav-indicator-icon"><Search size={20} /></span>
+                <span className="mobile-bottom-nav-indicator-icon"><Bot size={20} /></span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

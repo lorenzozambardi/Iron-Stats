@@ -242,6 +242,13 @@ export const getMinMax = (values, compareValues, hasA, hasB) => {
   return { min, max, range: max - min };
 };
 
+export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+export const prefersReducedMotion = () => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+};
+
 export const sampleSparklineAtTime = (pts, targetT, linear = false) => {
   if (!pts || pts.length === 0) return 0;
   if (pts.length === 1 || targetT <= pts[0].t) return pts[0].v;

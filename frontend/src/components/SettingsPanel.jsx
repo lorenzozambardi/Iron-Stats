@@ -38,6 +38,8 @@ export const SettingsPanel = memo(({
   APP_PALETTES,
   secAccentPalette,
   setSecAccentPalette,
+  dashboardPalette = 'warm',
+  setDashboardPalette,
   bgPalette,
   setBgPalette,
   BG_PALETTES,
@@ -414,6 +416,32 @@ export const SettingsPanel = memo(({
       <div className="settings-section">
         <div className="settings-section-label">Appearance</div>
         <div className="settings-group-card">
+          {setDashboardPalette && (
+            <div className="settings-color-row-group">
+              <div className="settings-group-row" style={{ gap: '12px' }}>
+                <span className="settings-row-label">Dashboard</span>
+                <div className="settings-pill-toggle compact" role="group" aria-label="Dashboard palette">
+                  <div className={`settings-pill-indicator ${dashboardPalette === 'multicolor' ? 'right' : 'left'}`} />
+                  <button
+                    type="button"
+                    onClick={() => setDashboardPalette('warm')}
+                    className={`settings-pill-btn ${dashboardPalette !== 'multicolor' ? 'active' : ''}`}
+                    aria-pressed={dashboardPalette !== 'multicolor'}
+                  >
+                    Warm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDashboardPalette('multicolor')}
+                    className={`settings-pill-btn ${dashboardPalette === 'multicolor' ? 'active' : ''}`}
+                    aria-pressed={dashboardPalette === 'multicolor'}
+                  >
+                    Multicolor
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {colorRows.map((row, idx) => {
             const isOpen = openColorSlot === row.id;
             const activeColor = resolveColor(row.value, row.items, row.colorKey);
@@ -423,7 +451,7 @@ export const SettingsPanel = memo(({
             return (
               <div
                 key={row.id}
-                className={`settings-color-row-group${idx > 0 ? ' with-divider' : ''}${isOpen ? ' open' : ''}`}
+                className={`settings-color-row-group${idx > 0 || setDashboardPalette ? ' with-divider' : ''}${isOpen ? ' open' : ''}`}
               >
                 <button
                   type="button"
@@ -442,34 +470,58 @@ export const SettingsPanel = memo(({
                   </span>
                 </button>
 
-                {isOpen && (
+                {isOpen && (() => {
+                  const defaultItems = row.items.filter(item => !item.group);
+                  const warmItems = row.items.filter(item => item.group === 'warm');
+                  const renderSwatch = (item) => {
+                    const swatchColor = item[row.colorKey];
+                    const selected = row.value === item.id;
+                    const checkColor = item.contrast || 'var(--white)';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setHexDrafts(prev => {
+                            const next = { ...prev };
+                            delete next[row.id];
+                            return next;
+                          });
+                          row.onChange(item.id);
+                        }}
+                        className={`settings-swatch-btn${row.isDark ? ' dark' : ''}${selected ? ' selected' : ''}`}
+                        style={{ background: swatchColor }}
+                        title={item.label}
+                        aria-label={`${row.label}: ${item.label}`}
+                      >
+                        {selected && (
+                          <Check
+                            size={12}
+                            strokeWidth={3}
+                            className="settings-swatch-check"
+                            style={{
+                              color: checkColor,
+                              filter: checkColor === '#090909' ? 'none' : undefined,
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  };
+                  return (
                   <div className="settings-swatch-drawer">
                     <div className="settings-swatch-grid">
-                      {row.items.map(item => {
-                        const swatchColor = item[row.colorKey];
-                        const selected = row.value === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setHexDrafts(prev => {
-                                const next = { ...prev };
-                                delete next[row.id];
-                                return next;
-                              });
-                              row.onChange(item.id);
-                            }}
-                            className={`settings-swatch-btn${row.isDark ? ' dark' : ''}${selected ? ' selected' : ''}`}
-                            style={{ background: swatchColor }}
-                            title={item.label}
-                            aria-label={`${row.label}: ${item.label}`}
-                          >
-                            {selected && <Check size={12} strokeWidth={3} className="settings-swatch-check" />}
-                          </button>
-                        );
-                      })}
+                      {defaultItems.map(renderSwatch)}
                     </div>
+
+                    {warmItems.length > 0 && (
+                      <div className="settings-swatch-group">
+                        <span className="settings-swatch-group-label">Editor palette</span>
+                        <div className="settings-swatch-grid warm">
+                          {warmItems.map(renderSwatch)}
+                        </div>
+                      </div>
+                    )}
 
                     {row.allowHex && (
                       <div className="settings-hex-row">
@@ -506,7 +558,8 @@ export const SettingsPanel = memo(({
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })}

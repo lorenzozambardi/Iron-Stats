@@ -60,7 +60,7 @@ export default class ErrorBoundary extends Component {
                 borderRadius: 'var(--button-radius)',
                 border: 'none',
                 background: '#6366f1',
-                color: '#ffffff',
+                color: 'var(--white)',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}

@@ -136,8 +136,8 @@ const TensionProfileExplainer = () => {
           width: 12px;
           height: 12px;
           border-radius: 50%;
-          background: var(--accent-primary, #6366f1);
-          border: 2px solid var(--text-primary, #fafafa);
+          background: var(--accent-primary, #e8bc84);
+          border: 2px solid var(--text-primary, #f7f0e4);
           cursor: pointer;
         }
       `}</style>
@@ -169,7 +169,7 @@ const TensionProfileExplainer = () => {
             <line x1={P2.x * 100} y1={(1 - P2.y) * 100} x2={P3.x * 100} y2={(1 - P3.y) * 100} stroke="rgba(163,163,163,0.35)" strokeWidth="0.5" strokeDasharray="1.5,1.5" />
 
             {/* Main Curve */}
-            <polyline points={points} fill="none" stroke="var(--accent-primary, #6366f1)" strokeWidth="1.3" strokeLinecap="round" />
+            <polyline points={points} fill="none" stroke="var(--accent-primary, #e8bc84)" strokeWidth="1.3" strokeLinecap="round" />
 
             {/* Tangent Control Points */}
             <circle cx={P1.x * 100} cy={(1 - P1.y) * 100} r="1.1" fill="var(--bg-secondary)" stroke="rgba(163,163,163,0.8)" strokeWidth="0.5" />
@@ -179,15 +179,15 @@ const TensionProfileExplainer = () => {
             <text x={P2.x * 100 + 2} y={(1 - P2.y) * 100 + 1} fill="rgba(163,163,163,0.85)" fontSize="3.5">P2</text>
 
             {/* Anchor Points */}
-            <circle cx={P0.x * 100} cy={(1 - P0.y) * 100} r="1.5" fill="var(--text-primary, #fff)" />
-            <text x={P0.x * 100 - 2} y={(1 - P0.y) * 100 + 1} fill="var(--text-primary, #fff)" fontSize="3.5" textAnchor="end">P0</text>
+            <circle cx={P0.x * 100} cy={(1 - P0.y) * 100} r="1.5" fill="var(--text-primary, var(--white))" />
+            <text x={P0.x * 100 - 2} y={(1 - P0.y) * 100 + 1} fill="var(--text-primary, var(--white))" fontSize="3.5" textAnchor="end">P0</text>
 
-            <circle cx={P3.x * 100} cy={(1 - P3.y) * 100} r="1.5" fill="var(--text-primary, #fff)" />
-            <text x={P3.x * 100 + 2} y={(1 - P3.y) * 100 + 1} fill="var(--text-primary, #fff)" fontSize="3.5">P3</text>
+            <circle cx={P3.x * 100} cy={(1 - P3.y) * 100} r="1.5" fill="var(--text-primary, var(--white))" />
+            <text x={P3.x * 100 + 2} y={(1 - P3.y) * 100 + 1} fill="var(--text-primary, var(--white))" fontSize="3.5">P3</text>
 
             {/* Moving Point */}
-            <circle cx={currentX * 100} cy={(1 - currentY) * 100} r="2" fill="var(--bg-secondary)" stroke="var(--text-primary, #fff)" strokeWidth="0.7" />
-            <text x={(currentX * 100) + 4} y={((1 - currentY) * 100) - 3} fill="var(--text-primary, #fff)" fontSize="3.5">t={tVal.toFixed(2)}</text>
+            <circle cx={currentX * 100} cy={(1 - currentY) * 100} r="2" fill="var(--bg-secondary)" stroke="var(--text-primary, var(--white))" strokeWidth="0.7" />
+            <text x={(currentX * 100) + 4} y={((1 - currentY) * 100) - 3} fill="var(--text-primary, var(--white))" fontSize="3.5">t={tVal.toFixed(2)}</text>
           </svg>
         </div>
         <div style={{ paddingTop: '4px', maxWidth: '460px', width: '100%', margin: '0 auto' }}>
@@ -316,7 +316,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Total Reps',
           subtitle: 'Weighted effective repetitions',
-          color: 'var(--color-volume)',
+          color: 'var(--dash-color-volume)',
           description: 'Reps measures the total stimulative muscular workload of your exercises. It sums your base repetitions alongside weighted contributions from assisted and partial repetitions, scaled by the target muscle group distribution.',
           formulas: [
             '\\text{Reps} = \\sum_{s \\in \\text{Sets}} \\text{TotReps}_s \\cdot D_m',
@@ -336,7 +336,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Total Tonnage',
           subtitle: 'Load and leverage adjusted volume',
-          color: 'var(--color-tonnage)',
+          color: 'var(--dash-color-tonnage)',
           description: 'Tonnage measures the absolute workload moved, adjusted for machine leverage, mechanical offset, repetition type weightings, and muscle load distribution.',
           formulas: [
             '\\text{Tonnage} = \\sum_{s \\in \\text{Sets}} L_{\\text{adj}, s} \\cdot \\text{TotReps}_s \\cdot D_m',
@@ -358,7 +358,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Effective Tonnage',
           subtitle: 'Stimulative load and leverage adjusted volume',
-          color: 'var(--color-effective-tonnage)',
+          color: 'var(--dash-color-effective-tonnage)',
           description: 'Effective Tonnage measures the total hypertrophy-stimulative workload moved, adjusted for machine leverage, mechanical offset, repetition type weightings, and muscle distribution.',
           formulas: [
             '\\text{EffTonnage} = \\sum_{s \\in \\text{Sets}} L_{\\text{adj}, s} \\cdot \\text{effReps}_s \\cdot D_m',
@@ -380,7 +380,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Weighted Tonnage',
           subtitle: 'Exercise load profile weighted tonnage',
-          color: 'var(--color-weighted-tonnage)',
+          color: 'var(--dash-color-weighted-tonnage)',
           description: 'Weighted Tonnage is identical to regular Tonnage, except it is further multiplied by the load_coeff of the exercise, reflecting its intensity weighting profile.',
           formulas: [
             '\\text{WTonnage} = \\sum_{s \\in \\text{Sets}} L_{\\text{adj}, s} \\cdot \\text{TotReps}_s \\cdot D_m \\cdot C_{\\text{load}}',
@@ -400,7 +400,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Effective Weighted Tonnage',
           subtitle: 'Stimulative exercise load profile weighted tonnage',
-          color: 'var(--color-effective-weighted-tonnage)',
+          color: 'var(--dash-color-effective-weighted-tonnage)',
           description: 'Effective Weighted Tonnage is identical to regular Effective Tonnage, except it is further multiplied by the load_coeff of the exercise.',
           formulas: [
             '\\text{EffWTonnage} = \\sum_{s \\in \\text{Sets}} L_{\\text{adj}, s} \\cdot \\text{effReps}_s \\cdot D_m \\cdot C_{\\text{load}}',
@@ -420,7 +420,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Effective Reps',
           subtitle: 'Hypertrophy-stimulative repetitions',
-          color: 'var(--color-effective-volume)',
+          color: 'var(--dash-color-effective-volume)',
           description: 'Effective reps count stimulative repetitions in a set. The base reps are determined by proximity to failure (measured by RPE), where base effective reps = RPE - 4. Assisted and partial reps are also included and weighted (assisted reps at 0.5, partial reps at 0.33).',
           formulas: [
             '\\text{EffReps} = \\sum_{s \\in \\text{Sets}} \\text{effReps}_s \\cdot D_m',
@@ -441,7 +441,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Time Under Tension (TUT)',
           subtitle: 'Total duration under load',
-          color: 'var(--color-tut)',
+          color: 'var(--dash-color-tut)',
           description: 'Measures the cumulative time (in seconds) the muscle spends contracting against load, accounting for tempo-specific phases and physiological velocity slowdown under fatigue.',
           formulas: [
             '\\text{TUT} = \\sum_{s \\in \\text{Sets}} T_{\\text{set}, s} \\cdot D_m',
@@ -465,7 +465,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Effective TUT',
           subtitle: 'Duration under stimulative tension',
-          color: 'var(--color-effective-tut)',
+          color: 'var(--dash-color-effective-tut)',
           description: 'Isolates and aggregates the time under tension specifically for the effective repetitions of each set. Unassisted base reps are counted continuously based on proximity to failure (RPE - 4), while all assisted and partial reps are fully included.',
           formulas: [
             '\\begin{aligned} \\text{TUT}_{\\text{eff}} &= \\sum_{s \\in \\text{Sets}} \\Big( \\sum_{i = \\max(0, R_{\\text{base}, s} - \\lfloor N_s \\rfloor)}^{R_{\\text{base}, s} - 1} T_{\\text{base}, i} \\\\ &\\quad + \\{N_s\\}\\,T_{\\text{base}, \\text{frac}} + T_{\\text{extended}, s} \\Big) \\cdot D_m \\end{aligned}',
@@ -486,7 +486,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Systemic CNS Fatigue',
           subtitle: 'Two-compartment neuromuscular model — systemic & axial stress',
-          color: 'var(--color-fatigue)',
+          color: 'var(--dash-color-fatigue)',
           description: 'Quantifies central nervous system and axial fatigue per set using a convex RIR effort decay kernel, sub-linear tempo scaling, convex exercise systemic weighting, decoupled beyond-failure multipliers, inter-set rest density, and intra-exercise set accumulation.',
           formulas: [
             '\\Phi_{\\text{sys}} = \\sum_{s \\in \\text{Sets}} 12 \\left(\\frac{F_e}{5}\\right)^{2.2} E_{\\text{sys},s} \\cdot \\rho_{\\text{rest},s} \\cdot \\psi_{\\text{set},s} \\cdot D_m',
@@ -509,7 +509,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Local Tissue Fatigue',
           subtitle: 'Two-compartment neuromuscular model — peripheral & stretch strain',
-          color: 'var(--color-local-fatigue)',
+          color: 'var(--dash-color-local-fatigue)',
           description: 'Quantifies peripheral muscular fatigue and local tissue strain independently of systemic axial load. Incorporates a per-rep metabolic floor for higher-rep sets, elevated lengthened-partial weighting, Gauss–Legendre stretched-ROM fraction from the exercise Bézier profile, and single-joint local concentration.',
           formulas: [
             '\\Phi_{\\text{loc}} = \\sum_{s \\in \\text{Sets}} 10 \\left(1 + 0.40\\,\\bar{A}_{\\text{stretch}}(e)\\right)\\left(1 + 0.10\\,\\mathbb{I}_{\\text{iso}}\\right) E_{\\text{loc},s} \\cdot \\rho_{\\text{rest},s} \\cdot \\psi_{\\text{set},s} \\cdot D_m',
@@ -531,7 +531,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
         return {
           title: 'Total Volume',
           subtitle: 'Set count scaled by muscle distribution',
-          color: 'var(--color-sets)',
+          color: 'var(--dash-color-sets)',
           description: 'Volume calculates the cumulative number of sets performed. Rather than treating all sets equally across all muscle groups, it weights each set based on the target muscle distribution coefficient (D_m) of the exercise. For example, a set targeting a primary muscle group counts as 1.0 sets, while targeting a secondary muscle group counts proportionally (e.g. 0.5 sets).',
           formulas: [
             '\\text{Volume} = \\sum_{s \\in \\text{Sets}} 1.0 \\cdot D_m'
@@ -558,7 +558,7 @@ export default function MetricDetailsPage({ metric, series, compareSeries, weekN
   if (!data) return null;
 
   const overlay = (
-    <div style={{
+    <div className="metric-details-overlay" style={{
       position: 'fixed',
       top: 0,
       left: 0,

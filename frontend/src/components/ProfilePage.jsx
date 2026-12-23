@@ -362,7 +362,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
   }, [selectedDerivedMetric, bilateralSide, logs, current, derived, seriesByType, timeRange, todayStr, dateFormat]);
 
   return createPortal(
-    <div style={{
+    <div className="profile-page-overlay" style={{
       position: 'fixed',
       top: 0,
       left: 0,
@@ -454,7 +454,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                     <TrendBadge values={weightSeries} />
                     <MetricSparkline
                       values={weightSeries}
-                      color="#a3a3a3"
+                      color="var(--text-secondary)"
                       gradId="profile-spark-weight"
                     />
                   </>
@@ -479,7 +479,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                     <TrendBadge values={bodyFatSeries} invertColor />
                     <MetricSparkline
                       values={bodyFatSeries}
-                      color="#a3a3a3"
+                      color="var(--text-secondary)"
                       gradId="profile-spark-bf"
                     />
                   </>
@@ -518,7 +518,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                       <TrendBadge values={item.rangeSeries} invertColor={item.invertColor} />
                       <MetricSparkline
                         values={item.rangeSeries}
-                        color="#a3a3a3"
+                        color="var(--text-secondary)"
                         gradId={`profile-spark-derived-card-${item.key}`}
                       />
                     </>
@@ -625,7 +625,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                                   </span>
                                   <MetricSparkline
                                     values={leftData.series}
-                                    color="#a3a3a3"
+                                    color="var(--text-secondary)"
                                     gradId={`profile-spark-${field.key}-left`}
                                     height={46}
                                   />
@@ -648,7 +648,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                                   </span>
                                   <MetricSparkline
                                     values={rightData.series}
-                                    color="#a3a3a3"
+                                    color="var(--text-secondary)"
                                     gradId={`profile-spark-${field.key}-right`}
                                     height={46}
                                   />
@@ -661,7 +661,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                             <TrendBadge values={singleData.series} invertColor={field.key === 'waist'} />
                             <MetricSparkline
                               values={singleData.series}
-                              color="#a3a3a3"
+                              color="var(--text-secondary)"
                               gradId={`profile-spark-${field.key}`}
                             />
                           </>
@@ -682,6 +682,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
 
       {selectedMetricDetail && createPortal(
         <div
+          className="profile-page-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="derived-metric-modal-title"
@@ -794,7 +795,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                       border: '1px solid var(--border-color)',
                       background: 'var(--bg-secondary)',
                       boxShadow: 'var(--card-shadow)',
-                      color: '#ffffff',
+                      color: 'var(--text-primary)',
                       fontSize: '0.62rem',
                       fontWeight: 500,
                       letterSpacing: '0.03em',
@@ -850,7 +851,7 @@ export default function ProfilePage({ profile, dateFormat = 'dd/mm/yyyy', onBack
                     <div style={{ position: 'relative' }}>
                       <MetricSparkline
                         values={pts}
-                        color="#a3a3a3"
+                        color="var(--text-secondary)"
                         gradId={`profile-spark-modal-${selectedMetricDetail.key}-${bilateralSide}`}
                         height={92}
                       />

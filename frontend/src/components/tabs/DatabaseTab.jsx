@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Plus } from 'lucide-react';
-import { SM_BENCH_ANGLE_MODEL, SM_BENCH_MAX_ANGLE, SM_BENCH_MIN_ANGLE } from '../../benchAngleModel';
+import { SM_BENCH_ANGLE_MODEL } from '../../benchAngleModel';
 import { fuzzyScoreLower } from '../helpers';
 
 const DatabaseTab = React.memo(({ 
@@ -93,7 +93,7 @@ const DatabaseTab = React.memo(({
           <button 
             onClick={handleOpenAddExercise} 
             aria-label="Add Exercise"
-            style={{ width: '44px', height: '44px', borderRadius: 'var(--button-radius)', background: 'var(--accent-primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0, boxShadow: '0 4px 12px var(--accent-primary-glow)', pointerEvents: 'auto' }}
+            style={{ width: '44px', height: '44px', borderRadius: 'var(--button-radius)', background: 'var(--accent-primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary-contrast, var(--white))', flexShrink: 0, boxShadow: '0 4px 12px var(--accent-primary-glow)', pointerEvents: 'auto' }}
           >
             <Plus size={20} strokeWidth={2.5} />
           </button>
@@ -142,18 +142,11 @@ const DatabaseTab = React.memo(({
               >
                 <div className="ex-card-header">
                   <h4 className="ex-card-title">{ex.name}</h4>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    {ex.angle_model === SM_BENCH_ANGLE_MODEL && (
-                      <span className="ex-override-badge">
-                        {SM_BENCH_MIN_ANGLE}°..{SM_BENCH_MAX_ANGLE}°
-                      </span>
-                    )}
-                    {overriddenExercisesSet.has(ex.name.toLowerCase()) && (
-                      <span className="ex-override-badge">
-                        Overridden for {currentProgram}
-                      </span>
-                    )}
-                  </div>
+                  {overriddenExercisesSet.has(ex.name.toLowerCase()) && (
+                    <span className="ex-override-badge">
+                      Overridden for {currentProgram}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

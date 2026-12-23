@@ -1213,7 +1213,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
             onClick={addSession}
             style={{
               background: 'var(--accent-primary)',
-              color: '#fff',
+              color: 'var(--accent-primary-contrast, var(--white))',
               border: 'none',
               padding: '10px 18px',
               borderRadius: 'var(--button-radius)',

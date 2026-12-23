@@ -548,7 +548,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
                 fontSize: '1.1rem',
                 lineHeight: 1,
                 fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-                color: '#fff',
+                color: 'var(--white)',
                 fontVariantNumeric: 'tabular-nums',
                 fontWeight: 500
               }}
@@ -566,7 +566,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  ...(isSessionRunning ? { background: 'rgba(255, 255, 255, 0.12)', border: '1px solid var(--border-color)', color: '#fff' } : { boxShadow: '0 4px 12px var(--accent-primary-glow)' })
+                  ...(isSessionRunning ? { background: 'rgba(255, 255, 255, 0.12)', border: '1px solid var(--border-color)', color: 'var(--white)' } : { boxShadow: '0 4px 12px var(--accent-primary-glow)' })
                 }}
               >
                 {isSessionRunning ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
@@ -585,7 +585,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
                   alignItems: 'center',
                   background: 'rgba(255, 255, 255, 0.08)',
                   border: '1px solid var(--border-color)',
-                  color: '#fff'
+                  color: 'var(--white)'
                 }}
               >
                 <RotateCcw size={18} />
@@ -599,7 +599,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
               style={{
                 fontSize: '4.5rem',
                 fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-                color: '#fff',
+                color: 'var(--white)',
                 fontVariantNumeric: 'tabular-nums',
                 letterSpacing: '-2px'
               }}
@@ -617,7 +617,7 @@ const StopwatchTab = React.memo(({ activeTab, isMobile }) => {
               <button 
                 className="btn" 
                 onClick={handleReset}
-                style={{ width: '100%', height: '100px', borderRadius: 'var(--button-radius)', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--border-color)', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', color: '#fff', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
+                style={{ width: '100%', height: '100px', borderRadius: 'var(--button-radius)', padding: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--border-color)', fontSize: '1.6rem', fontWeight: 'normal', gap: '16px', color: 'var(--white)', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)' }}
               >
                 <RotateCcw size={32} />
                 Reset

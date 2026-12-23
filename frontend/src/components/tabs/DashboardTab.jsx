@@ -19,21 +19,288 @@ const MetricDetailsPage = React.lazy(() => import('../MetricDetails'));
 const ProfilePage = React.lazy(() => import('../ProfilePage'));
 import ProfilePreviewCard from '../ProfilePreviewCard';
 import { MetricSparkline, MetricBarSparkline, TrendBadge } from '../Sparkline';
+import { RollingNumber } from '../AnimatedNumber';
 import { loadProfile, loadProfileFromFile, getActiveProfileName } from '../../profileUtils';
 import MuscleDonutChart from '../MuscleDonutChart';
-import { bezierArea, solveBezierY } from '../helpers';
+import { bezierArea, solveBezierY, easeOutCubic, prefersReducedMotion } from '../helpers';
 import { LockWheelPicker, DualWeekSlider, TensionRomSlider } from '../FilterControls';
 import { isWeekInRange, formatWeekRangeLabel } from '../helpers';
 
 const CURVE_RESOLUTION = 50;
 const MAX_CURVE_CACHE_SIZE = 500;
 const normalizedCurveCache = new Map();
-const TENSION_SERIES_COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
+const WARM_TENSION_SERIES_COLORS = ['#e8bc84', '#c97863', '#f7f0e4', '#82a984', '#6e9cb8', '#b485a4'];
+const MULTICOLOR_TENSION_SERIES_COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
+const TENSION_MORPH_MS = 320;
+const PCT_FORMAT_OPTIONS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const MUSCLE_METRIC_OPTIONS = [
   { value: 'effective', label: 'Eff. Reps' },
   { value: 'sets', label: 'Volume' },
   { value: 'volume', label: 'Reps' },
 ];
+
+const parseHexRgb = (hex) => {
+  const clean = hex.replace('#', '');
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+};
+
+const lerpHexColor = (hexA, hexB, t) => {
+  if (hexA === hexB) return hexB;
+  const [r0, g0, b0] = parseHexRgb(hexA);
+  const [r1, g1, b1] = parseHexRgb(hexB);
+  const r = Math.round(r0 + (r1 - r0) * t);
+  const g = Math.round(g0 + (g1 - g0) * t);
+  const b = Math.round(b0 + (b1 - b0) * t);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+};
+
+const computeNiceMax = (rawMax) => {
+  if (!Number.isFinite(rawMax) || rawMax <= 0) return 4;
+  const roughStep = rawMax / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+  const norm = roughStep / mag;
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  return niceNorm * mag * 4;
+};
+
+const buildTensionFrame = (romArr, maxY, series) => {
+  const len = romArr.length;
+  const chartData = new Array(len);
+  for (let i = 0; i < len; i++) {
+    const pt = { rom: romArr[i] };
+    for (let s = 0; s < series.length; s++) {
+      pt[`s${s}`] = series[s].values[i];
+    }
+    chartData[i] = pt;
+  }
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => maxY * f);
+  return { romArr, maxY, yTicks, series, chartData };
+};
+
+const extractTensionTarget = (cumulativeCurveData, topMuscles, seriesColors) => {
+  const len = cumulativeCurveData.length;
+  if (len === 0 || topMuscles.length === 0) {
+    return buildTensionFrame([], 4, []);
+  }
+  const romArr = new Array(len);
+  let rawMax = 0;
+  const series = topMuscles.map((m, idx) => {
+    const values = new Float64Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = Number(cumulativeCurveData[i][m.name]) || 0;
+      values[i] = v;
+      if (v > rawMax) rawMax = v;
+    }
+    return {
+      key: `s${idx}`,
+      name: m.name,
+      color: seriesColors[idx % seriesColors.length],
+      values,
+      opacity: 1,
+      exiting: false,
+    };
+  });
+  for (let i = 0; i < len; i++) {
+    romArr[i] = cumulativeCurveData[i].rom;
+  }
+  return buildTensionFrame(romArr, computeNiceMax(rawMax), series);
+};
+
+const resampleValues = (src, targetLen) => {
+  if (src.length === targetLen) return src;
+  const out = new Float64Array(targetLen);
+  if (src.length === 0) return out;
+  if (src.length === 1) {
+    out.fill(src[0]);
+    return out;
+  }
+  for (let i = 0; i < targetLen; i++) {
+    const pos = (i / (targetLen - 1)) * (src.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(src.length - 1, lo + 1);
+    const frac = pos - lo;
+    out[i] = src[lo] + (src[hi] - src[lo]) * frac;
+  }
+  return out;
+};
+
+const tensionFramesEqual = (a, b) => {
+  if (Math.abs(a.maxY - b.maxY) > 0.01) return false;
+  if (a.series.length !== b.series.length) return false;
+  if (a.romArr.length !== b.romArr.length) return false;
+  for (let s = 0; s < a.series.length; s++) {
+    const sa = a.series[s];
+    const sb = b.series[s];
+    if (sa.name !== sb.name || sa.color !== sb.color || sa.exiting !== sb.exiting) return false;
+    for (let i = 0; i < sa.values.length; i++) {
+      if (Math.abs(sa.values[i] - sb.values[i]) > 0.01) return false;
+    }
+  }
+  return true;
+};
+
+const useAnimatedTensionCurves = (cumulativeCurveData, topMuscles, seriesColors) => {
+  const targetFrame = useMemo(
+    () => extractTensionTarget(cumulativeCurveData, topMuscles, seriesColors),
+    [cumulativeCurveData, topMuscles, seriesColors]
+  );
+
+  const [renderFrame, setRenderFrame] = useState(targetFrame);
+  const currentFrameRef = useRef(targetFrame);
+  const rafRef = useRef(null);
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      currentFrameRef.current = targetFrame;
+      return;
+    }
+
+    const fromFrame = currentFrameRef.current;
+    const canMorph = fromFrame.series.length > 0 && targetFrame.series.length > 0;
+    if (prefersReducedMotion() || !canMorph || tensionFramesEqual(fromFrame, targetFrame)) {
+      currentFrameRef.current = targetFrame;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        setRenderFrame(targetFrame);
+      });
+      return () => {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+      };
+    }
+
+    // Match series by muscle name first, then borrow unused previous curves so disjoint filter switches still morph
+    const targetLen = targetFrame.romArr.length;
+    const usedPrev = new Set();
+    const tracks = [];
+
+    const matchedPrevIdx = new Array(targetFrame.series.length).fill(-1);
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      const name = targetFrame.series[i].name;
+      const found = fromFrame.series.findIndex((ps, pi) => !usedPrev.has(pi) && !ps.exiting && ps.name === name);
+      if (found !== -1) {
+        usedPrev.add(found);
+        matchedPrevIdx[i] = found;
+      }
+    }
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      if (matchedPrevIdx[i] !== -1) continue;
+      const fallback = fromFrame.series.findIndex((_, pi) => !usedPrev.has(pi));
+      if (fallback !== -1) {
+        usedPrev.add(fallback);
+        matchedPrevIdx[i] = fallback;
+      }
+    }
+
+    for (let i = 0; i < targetFrame.series.length; i++) {
+      const ts = targetFrame.series[i];
+      const pi = matchedPrevIdx[i];
+      if (pi !== -1) {
+        const ps = fromFrame.series[pi];
+        tracks.push({
+          key: `s${i}`,
+          name: ts.name,
+          fromColor: ps.color,
+          toColor: ts.color,
+          fromValues: resampleValues(ps.values, targetLen),
+          toValues: ts.values,
+          fromOpacity: ps.opacity ?? 1,
+          toOpacity: 1,
+          exiting: false,
+        });
+      } else {
+        tracks.push({
+          key: `s${i}`,
+          name: ts.name,
+          fromColor: ts.color,
+          toColor: ts.color,
+          fromValues: new Float64Array(targetLen),
+          toValues: ts.values,
+          fromOpacity: 0,
+          toOpacity: 1,
+          exiting: false,
+        });
+      }
+    }
+
+    let exitSlot = targetFrame.series.length;
+    for (let pi = 0; pi < fromFrame.series.length; pi++) {
+      if (usedPrev.has(pi)) continue;
+      const ps = fromFrame.series[pi];
+      if ((ps.opacity ?? 1) <= 0.02) continue;
+      tracks.push({
+        key: `s${exitSlot}`,
+        name: ps.name,
+        fromColor: ps.color,
+        toColor: ps.color,
+        fromValues: resampleValues(ps.values, targetLen),
+        toValues: new Float64Array(targetLen),
+        fromOpacity: ps.opacity ?? 1,
+        toOpacity: 0,
+        exiting: true,
+      });
+      exitSlot++;
+    }
+
+    const fromMaxY = fromFrame.maxY;
+    const toMaxY = targetFrame.maxY;
+    const startTime = performance.now();
+
+    const tick = (now) => {
+      const rawT = Math.min(1, (now - startTime) / TENSION_MORPH_MS);
+      if (rawT >= 1) {
+        rafRef.current = null;
+        currentFrameRef.current = targetFrame;
+        setRenderFrame(targetFrame);
+        return;
+      }
+      const eased = easeOutCubic(rawT);
+      const curMaxY = fromMaxY + (toMaxY - fromMaxY) * eased;
+      const nextSeries = tracks.map((tr) => {
+        const vals = new Float64Array(targetLen);
+        for (let i = 0; i < targetLen; i++) {
+          vals[i] = tr.fromValues[i] + (tr.toValues[i] - tr.fromValues[i]) * eased;
+        }
+        return {
+          key: tr.key,
+          name: tr.name,
+          color: lerpHexColor(tr.fromColor, tr.toColor, eased),
+          values: vals,
+          opacity: tr.fromOpacity + (tr.toOpacity - tr.fromOpacity) * eased,
+          exiting: tr.exiting,
+        };
+      });
+      const frame = buildTensionFrame(targetFrame.romArr, curMaxY, nextSeries);
+      currentFrameRef.current = frame;
+      setRenderFrame(frame);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [targetFrame]);
+
+  return renderFrame;
+};
 
 const isoDateToUtcMs = (iso) => {
   if (typeof iso !== 'string') return null;
@@ -104,13 +371,6 @@ const buildTimeSeries = (rows, metricKey) => {
   }));
 };
 
-const renderMetricAmount = (num, unit, tightUnit = false) => (
-  <>
-    {num}
-    {unit && <span className={`metric-unit${tightUnit ? ' tight' : ''}`}>{unit}</span>}
-  </>
-);
-
 const CARD_MODE_LABELS = {
   total: { short: 'TOT.', full: 'Total' },
   effective: { short: 'EFF.', full: 'Effective' },
@@ -125,16 +385,36 @@ const CardModeToggle = React.memo(({ cardId, mode, modes = ['total', 'effective'
   return (
     <button
       type="button"
-      className="metric-toggle-btn"
       onClick={(e) => {
         e.stopPropagation();
         onToggle(cardId, nextMode);
       }}
       aria-label={`Switch to ${nextLabel.full}`}
       title={`Switch to ${nextLabel.full}`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '5px',
+        padding: '0 8px',
+        height: '24px',
+        margin: '-3px -4px -3px 0',
+        borderRadius: 'var(--button-radius)',
+        border: '1px solid var(--border-color)',
+        background: 'var(--bg-secondary)',
+        boxShadow: 'var(--card-shadow)',
+        color: 'var(--text-primary)',
+        fontSize: '0.62rem',
+        fontWeight: 500,
+        letterSpacing: '0.03em',
+        lineHeight: 1,
+        cursor: 'pointer',
+        flexShrink: 0,
+        transition: 'background 0.15s ease, border-color 0.15s ease',
+      }}
     >
-      <span>{curLabel.short}</span>
-      <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7, flexShrink: 0 }}>
+      <span style={{ transform: 'translateY(0.5px)' }}>{curLabel.short}</span>
+      <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
         <path d="M11 2l3 3-3 3" />
         <path d="M14 5H3" />
         <path d="M5 14l-3-3 3-3" />
@@ -191,10 +471,10 @@ const computeMuscleDistribution = (dataSource, activeWeeksArr, targetMacro, targ
 };
 
 /** Memoized Recharts line chart so mobile ROM slider scrubbing never re-renders SVG paths. */
-const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles }) => (
+const TensionLineChart = React.memo(({ isMobile, chartData, series, maxY, yTicks }) => (
   <ResponsiveContainer width="99%" height="100%" minWidth={0} minHeight={0}>
     <LineChart
-      data={cumulativeCurveData}
+      data={chartData}
       margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
       style={isMobile ? { pointerEvents: 'none' } : undefined}
     >
@@ -206,13 +486,16 @@ const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles
         ticks={[0, 0.25, 0.5, 0.75, 1]}
         axisLine={false}
         tickLine={false}
-        tick={{ fill: 'var(--text-muted)', fontSize: 10, fontVariantNumeric: 'tabular-nums' }}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
         tickFormatter={(val) => `${Math.round(val * 100)}%`}
       />
       <YAxis
+        domain={[0, maxY]}
+        ticks={yTicks}
         axisLine={false}
         tickLine={false}
-        tick={{ fill: 'var(--text-muted)', fontSize: 10, fontVariantNumeric: 'tabular-nums' }}
+        tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+        tickFormatter={(val) => (val <= 0.001 ? '0' : (maxY >= 12 ? String(Math.round(val)) : String(parseFloat(val.toFixed(1)))))}
         width={42}
       />
       {!isMobile && (
@@ -229,18 +512,20 @@ const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles
           formatter={(val) => parseFloat(val).toFixed(1)}
         />
       )}
-      {topMuscles.map((m, idx) => (
+      {series.map((s) => (
         <Line
-          key={m.name}
+          key={s.key}
           type="monotone"
-          dataKey={m.name}
-          name={m.name}
-          stroke={TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length]}
+          dataKey={s.key}
+          name={s.name}
+          stroke={s.color}
+          strokeOpacity={s.opacity}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
           dot={false}
-          activeDot={{ r: 4, strokeWidth: 0 }}
+          activeDot={s.exiting ? false : { r: 4, strokeWidth: 0 }}
+          tooltipType={s.exiting ? 'none' : undefined}
           isAnimationActive={false}
         />
       ))}
@@ -249,33 +534,37 @@ const TensionLineChart = React.memo(({ isMobile, cumulativeCurveData, topMuscles
 ));
 
 /** Isolated Tension Profiles card so ROM scrubbing never re-renders the rest of the dashboard. */
-const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, displayMuscleData, onOpenDetails }) => {
+const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, displayMuscleData, onOpenDetails, seriesColors }) => {
   const [tensionSliderPos, setTensionSliderPos] = useState(50);
   const topMuscles = useMemo(() => displayMuscleData.slice(0, 6), [displayMuscleData]);
+  const animated = useAnimatedTensionCurves(cumulativeCurveData, topMuscles, seriesColors);
+  const hasCurve = animated.chartData.length > 0 && topMuscles.length > 0;
 
   return (
     <div className="chart-container" style={{ gridColumn: '1 / -1' }}>
       <div
         className="chart-header"
-        style={{ cursor: 'pointer' }}
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
         onClick={onOpenDetails}
       >
-        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)', transition: 'color 0.2s' }}>
           Tension Profiles
         </span>
-        {isMobile && cumulativeCurveData.length > 0 && (
-          <span className="tension-rom-readout">
+        {isMobile && hasCurve && (
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
             ROM <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{tensionSliderPos}%</strong>
           </span>
         )}
       </div>
       <div style={{ position: 'relative', height: isMobile ? '205px' : '290px', width: '100%', marginTop: '8px' }}>
-        {cumulativeCurveData.length > 0 ? (
+        {hasCurve ? (
           <>
             <TensionLineChart
               isMobile={isMobile}
-              cumulativeCurveData={cumulativeCurveData}
-              topMuscles={topMuscles}
+              chartData={animated.chartData}
+              series={animated.series}
+              maxY={animated.maxY}
+              yTicks={animated.yTicks}
             />
             {isMobile && (
               <div
@@ -297,23 +586,39 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
           </div>
         )}
       </div>
-      {cumulativeCurveData.length > 0 && (
+      {hasCurve && (
         isMobile ? (
-          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div className="tension-legend-grid">
+          <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 18px' }}>
               {topMuscles.map((m, idx) => {
-                const color = TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length];
-                const resolution = cumulativeCurveData.length - 1;
+                const color = seriesColors[idx % seriesColors.length];
+                const resolution = animated.chartData.length - 1;
                 const closestIdx = Math.round((tensionSliderPos / 100) * resolution);
-                const closestPt = cumulativeCurveData[Math.min(closestIdx, resolution)];
-                const val = closestPt ? (closestPt[m.name] ?? 0) : 0;
+                const closestPt = animated.chartData[Math.min(closestIdx, resolution)];
+                const matchedSlot = animated.series[idx];
+                const val = closestPt && matchedSlot && !matchedSlot.exiting && matchedSlot.name === m.name
+                  ? (closestPt[matchedSlot.key] ?? 0)
+                  : (cumulativeCurveData[Math.min(closestIdx, cumulativeCurveData.length - 1)]?.[m.name] ?? 0);
                 return (
-                  <div key={m.name} className="tension-legend-item">
+                  <div
+                    key={m.name}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      minWidth: 0,
+                    }}
+                  >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
                       <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color, flexShrink: 0 }} />
-                      <span className="tension-legend-name">{m.name}</span>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {m.name}
+                      </span>
                     </span>
-                    <span className="tension-legend-value">{val.toFixed(1)}</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-primary)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                      {val.toFixed(1)}
+                    </span>
                   </div>
                 );
               })}
@@ -321,10 +626,10 @@ const TensionProfilesCard = React.memo(({ isMobile, cumulativeCurveData, display
             <TensionRomSlider value={tensionSliderPos} onChange={setTensionSliderPos} />
           </div>
         ) : (
-          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', justifyContent: 'center' }}>
+          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexWrap: 'wrap', gap: '14px', justifyContent: 'center' }}>
             {topMuscles.map((m, idx) => (
-              <span key={m.name} className="tension-legend-inline">
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: TENSION_SERIES_COLORS[idx % TENSION_SERIES_COLORS.length], flexShrink: 0 }} />
+              <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: seriesColors[idx % seriesColors.length] }} />
                 {m.name}
               </span>
             ))}
@@ -463,7 +768,11 @@ const DashboardTab = ({
   setProfileOpen,
   dateFormat,
   activeProfile,
+  dashboardPalette = 'warm',
 }) => {
+  const seriesColors = dashboardPalette === 'multicolor'
+    ? MULTICOLOR_TENSION_SERIES_COLORS
+    : WARM_TENSION_SERIES_COLORS;
   const isDashboardActive = isMobile || activeTab === 'dashboard';
   const resolvedProfileName = activeProfile !== undefined ? activeProfile : getActiveProfileName();
   const [prevProfileName, setPrevProfileName] = useState(resolvedProfileName);
@@ -1028,7 +1337,7 @@ const DashboardTab = ({
               <button
                 id="dash-compare-toggle"
                 className={`btn ${compareMode ? 'btn-secondary' : ''}`}
-                style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem', lineHeight: 1, borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => {
                   if (compareMode) {
                     disableCompareMode();
@@ -1045,7 +1354,7 @@ const DashboardTab = ({
                   <select
                     id="dash-compare-program"
                     className="select-control"
-                    style={{ height: '32px', fontSize: '0.75rem', lineHeight: 1, padding: '0 10px', flexShrink: 0 }}
+                    style={{ fontSize: '0.75rem', padding: '5px 10px', flexShrink: 0 }}
                     value={compareProgram}
                     onChange={e => {
                       const val = e.target.value;
@@ -1066,7 +1375,7 @@ const DashboardTab = ({
               <button
                 id="mobile-filters-toggle"
                 className={`btn ${mobileFiltersOpen || hasAnyFilter ? 'btn-secondary' : ''}`}
-                style={{ marginLeft: 'auto', height: '32px', padding: '0 12px', fontSize: '0.75rem', lineHeight: 1, borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                style={{ marginLeft: 'auto', padding: '5px 12px', fontSize: '0.75rem', borderRadius: 'var(--button-radius)', whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => setMobileFiltersOpen(prev => !prev)}
               >
                 {mobileFilterSummary}
@@ -1085,7 +1394,7 @@ const DashboardTab = ({
                   <div style={{
                     height: !isMobile ? 'auto' : (isFilterPanelOpen ? `${filterHeight}px` : '0px'),
                     opacity: isFilterPanelOpen ? 1 : 0,
-                    marginBottom: isFilterPanelOpen ? (isMobile ? '5px' : '16px') : '0px',
+                    marginBottom: isFilterPanelOpen ? (isMobile ? '8px' : '16px') : '0px',
                     overflow: 'hidden',
                     borderRadius: 'var(--card-radius)',
                     willChange: 'height, opacity',
@@ -1135,7 +1444,7 @@ const DashboardTab = ({
                       {hasAnyFilter && (
                         <button
                           className="btn"
-                          style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: '0.75rem', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
+                          style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: '0.75rem', color: 'var(--dash-color-fatigue)', borderColor: 'var(--dash-accent-secondary-glow)' }}
                           onClick={clearAllDashFilters}
                         >
                           ✕ Clear All Filters
@@ -1257,7 +1566,7 @@ const DashboardTab = ({
                       <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
                         <button
                           className="btn"
-                          style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: 'var(--button-radius)', color: 'var(--color-fatigue)', borderColor: 'rgba(244,63,94,0.25)' }}
+                          style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: 'var(--button-radius)', color: 'var(--dash-color-fatigue)', borderColor: 'var(--dash-accent-secondary-glow)' }}
                           onClick={clearAllDashFilters}
                         >
                           ✕ Clear Filters
@@ -1278,22 +1587,32 @@ const DashboardTab = ({
                   {/* ── Summary Cards ── */}
                   {compareMode && compareProgram && !compareLoading ? (
                     <>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? '5px' : '16px', marginBottom: isMobile ? '5px' : '12px' }}>
-                        <div className="dash-compare-badge" style={{ background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)', color: 'var(--accent-primary)' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? '8px' : '16px', marginBottom: isMobile ? '8px' : '12px' }}>
+                        <div style={{
+                          padding: '8px 14px',
+                          background: 'var(--accent-primary-subtle)', border: '1px solid var(--accent-primary-glow)',
+                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
+                          color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
+                        }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-primary)', flexShrink: 0 }} />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {currentProgram === compareProgram ? `${currentProgram} (A)` : currentProgram}
                           </span>
-                          <span className="dash-compare-week">
+                          <span style={{ marginLeft: 'auto', fontSize: '0.72rem', opacity: 0.85, flexShrink: 0 }}>
                             {lastFullWeekA !== null ? `m${lastFullWeekA}` : '—'}
                           </span>
                         </div>
-                        <div className="dash-compare-badge" style={{ background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)', color: 'var(--accent-secondary)' }}>
+                        <div style={{
+                          padding: '8px 14px',
+                          background: 'var(--accent-secondary-subtle)', border: '1px solid var(--accent-secondary-glow)',
+                          borderRadius: 'var(--button-radius)', fontSize: '0.8rem', fontWeight: 600,
+                          color: 'var(--accent-secondary)', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0
+                        }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {currentProgram === compareProgram ? `${compareProgram} (B)` : compareProgram}
                           </span>
-                          <span className="dash-compare-week">
+                          <span style={{ marginLeft: 'auto', fontSize: '0.72rem', opacity: 0.85, flexShrink: 0 }}>
                             {lastFullWeekB !== null ? `m${lastFullWeekB}` : '—'}
                           </span>
                         </div>
@@ -1302,65 +1621,58 @@ const DashboardTab = ({
                         {[
                           {
                             id: 'reps',
-                            unit: 'reps',
                             variants: {
-                              total: ['Reps', 'volume', 'Volume', totalVolume.toLocaleString(), compareTotalVolume.toLocaleString(), delta(compareTotalVolume, totalVolume)],
-                              effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', totalEffectiveReps.toLocaleString(), compareTotalEffReps.toLocaleString(), delta(compareTotalEffReps, totalEffectiveReps)],
+                              total: ['Reps', 'volume', 'Volume', totalVolume, compareTotalVolume, ' reps', delta(compareTotalVolume, totalVolume)],
+                              effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', totalEffectiveReps, compareTotalEffReps, ' reps', delta(compareTotalEffReps, totalEffectiveReps)],
                             },
                           },
                           {
                             id: 'tonnage',
-                            unit: 'kg',
                             variants: {
-                              total: ['Tonnage', 'tonnage', 'Tonnage', totalTonnage.toLocaleString(), compareTotalTonnage.toLocaleString(), delta(compareTotalTonnage, totalTonnage)],
-                              effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', totalEffectiveTonnage.toLocaleString(), compareTotalEffectiveTonnage.toLocaleString(), delta(compareTotalEffectiveTonnage, totalEffectiveTonnage)],
+                              total: ['Tonnage', 'tonnage', 'Tonnage', totalTonnage, compareTotalTonnage, ' kg', delta(compareTotalTonnage, totalTonnage)],
+                              effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', totalEffectiveTonnage, compareTotalEffectiveTonnage, ' kg', delta(compareTotalEffectiveTonnage, totalEffectiveTonnage)],
                             },
                           },
                           {
                             id: 'weightedTonnage',
-                            unit: 'kg',
                             variants: {
-                              total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', totalWeightedTonnage.toLocaleString(), compareTotalWeightedTonnage.toLocaleString(), delta(compareTotalWeightedTonnage, totalWeightedTonnage)],
-                              effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', totalEffectiveWeightedTonnage.toLocaleString(), compareTotalEffectiveWeightedTonnage.toLocaleString(), delta(compareTotalEffectiveWeightedTonnage, totalEffectiveWeightedTonnage)],
+                              total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', totalWeightedTonnage, compareTotalWeightedTonnage, ' kg', delta(compareTotalWeightedTonnage, totalWeightedTonnage)],
+                              effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', totalEffectiveWeightedTonnage, compareTotalEffectiveWeightedTonnage, ' kg', delta(compareTotalEffectiveWeightedTonnage, totalEffectiveWeightedTonnage)],
                             },
                           },
                           {
                             id: 'tut',
-                            unit: 's',
-                            tightUnit: true,
                             variants: {
-                              total: ['TUT', 'tut', 'Tut', totalTut.toLocaleString(), compareTotalTut.toLocaleString(), delta(compareTotalTut, totalTut)],
-                              effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', totalEffectiveTut.toLocaleString(), compareTotalEffectiveTut.toLocaleString(), delta(compareTotalEffectiveTut, totalEffectiveTut)],
+                              total: ['TUT', 'tut', 'Tut', totalTut, compareTotalTut, 's', delta(compareTotalTut, totalTut)],
+                              effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', totalEffectiveTut, compareTotalEffectiveTut, 's', delta(compareTotalEffectiveTut, totalEffectiveTut)],
                             },
                           },
                           {
                             id: 'sets',
-                            unit: 'sets',
                             isBar: true,
                             variants: {
-                              total: ['Volume', 'sets', 'Sets', totalSets.toLocaleString(), compareTotalSets.toLocaleString(), delta(compareTotalSets, totalSets)],
+                              total: ['Volume', 'sets', 'Sets', totalSets, compareTotalSets, ' sets', delta(compareTotalSets, totalSets)],
                             },
                           },
                           {
                             id: 'fatigue',
-                            unit: '',
                             modes: ['systemic', 'local'],
                             variants: {
-                              systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', totalFatigue.toLocaleString(), compareTotalFatigue.toLocaleString(), delta(compareTotalFatigue, totalFatigue)],
-                              local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', totalLocalFatigue.toLocaleString(), compareTotalLocalFatigue.toLocaleString(), delta(compareTotalLocalFatigue, totalLocalFatigue)],
+                              systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', totalFatigue, compareTotalFatigue, '', delta(compareTotalFatigue, totalFatigue)],
+                              local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', totalLocalFatigue, compareTotalLocalFatigue, '', delta(compareTotalLocalFatigue, totalLocalFatigue)],
                             },
                           },
                         ].map((card) => {
                           const modeList = card.modes || Object.keys(card.variants);
                           const hasToggle = modeList.length > 1;
                           const mode = hasToggle ? (cardModes[card.id] || modeList[0]) : modeList[0];
-                          const [label, cls, metricKey, valA, valB, d] = card.variants[mode];
+                          const [label, cls, metricKey, valA, valB, suffix, d] = card.variants[mode];
                           const isFatigueMetric = cls === 'fatigue' || cls === 'local-fatigue';
                           const valsA = sparkSeriesA[metricKey];
                           const valsB = sparkSeriesB[metricKey];
                           return (
                             <div key={card.id} className={`metric-summary-card ${cls}`} onClick={() => { setSelectedMetricDetail(cls); }}>
-                              <div className="metric-card-header">
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                                 <span className="metric-label">{label}</span>
                                 {hasToggle && (
                                   <CardModeToggle
@@ -1371,39 +1683,42 @@ const DashboardTab = ({
                                   />
                                 )}
                               </div>
-                              <div className="metric-compare-values">
-                                <div className="metric-compare-row">
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-primary)', flexShrink: 0 }} />
-                                  <span className="metric-value metric-compare-value">{renderMetricAmount(valA, card.unit, card.tightUnit)}</span>
+                                  <span className="metric-value" style={{ fontSize: isMobile ? '1.1rem' : '1.35rem' }}>
+                                    <RollingNumber value={valA} suffix={suffix} />
+                                  </span>
                                 </div>
-                                <div className="metric-compare-row">
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-secondary)', flexShrink: 0 }} />
-                                  <span className="metric-value metric-compare-value secondary">{renderMetricAmount(valB, card.unit, card.tightUnit)}</span>
+                                  <span className="metric-value" style={{ fontSize: isMobile ? '0.95rem' : '1.1rem', opacity: 0.85 }}>
+                                    <RollingNumber value={valB} suffix={suffix} />
+                                  </span>
                                   {d && (
-                                    <span className="metric-compare-delta" style={{ color: (isFatigueMetric ? !d.pos : d.pos) ? '#10b981' : '#f43f5e' }}>
-                                      {d.pos ? '▲' : '▼'} {Math.abs(d.val).toFixed(2)}%
+                                    <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.7rem', fontWeight: 600, color: (isFatigueMetric ? !d.pos : d.pos) ? 'var(--dash-trend-positive)' : 'var(--dash-trend-negative)', transition: 'color 220ms ease' }}>
+                                      <span aria-hidden="true">{d.pos ? '▲' : '▼'}</span>
+                                      <RollingNumber value={Math.abs(Number(d.val))} formatOptions={PCT_FORMAT_OPTIONS} suffix="%" duration={280} />
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <div className="metric-sparkline-wrap">
-                                {card.isBar ? (
-                                  <MetricBarSparkline
-                                    values={valsA}
-                                    compareValues={valsB}
-                                    color="var(--accent-primary)"
-                                    compareColor="var(--accent-secondary)"
-                                  />
-                                ) : (
-                                  <MetricSparkline
-                                    values={valsA}
-                                    compareValues={valsB}
-                                    color="var(--accent-primary)"
-                                    compareColor="var(--accent-secondary)"
-                                    gradId={`spark-cmp-${card.id}`}
-                                  />
-                                )}
-                              </div>
+                              {card.isBar ? (
+                                <MetricBarSparkline
+                                  values={valsA}
+                                  compareValues={valsB}
+                                  color="var(--accent-primary)"
+                                  compareColor="var(--accent-secondary)"
+                                />
+                              ) : (
+                                <MetricSparkline
+                                  values={valsA}
+                                  compareValues={valsB}
+                                  color="var(--accent-primary)"
+                                  compareColor="var(--accent-secondary)"
+                                  gradId={`spark-cmp-${card.id}`}
+                                />
+                              )}
                             </div>
                           );
                         })}
@@ -1414,64 +1729,57 @@ const DashboardTab = ({
                       {[
                         {
                           id: 'reps',
-                          unit: 'reps',
                           variants: {
-                            total: ['Reps', 'volume', 'Volume', 'var(--color-volume)', totalVolume.toLocaleString()],
-                            effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', 'var(--color-effective-volume)', totalEffectiveReps.toLocaleString()],
+                            total: ['Reps', 'volume', 'Volume', 'var(--dash-color-volume)', totalVolume, ' reps'],
+                            effective: ['Eff. Reps', 'effective', 'EffectiveRepsCustom', 'var(--dash-color-effective-volume)', totalEffectiveReps, ' reps'],
                           },
                         },
                         {
                           id: 'tonnage',
-                          unit: 'kg',
                           variants: {
-                            total: ['Tonnage', 'tonnage', 'Tonnage', 'var(--color-tonnage)', totalTonnage.toLocaleString()],
-                            effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', 'var(--color-effective-tonnage)', totalEffectiveTonnage.toLocaleString()],
+                            total: ['Tonnage', 'tonnage', 'Tonnage', 'var(--dash-color-tonnage)', totalTonnage, ' kg'],
+                            effective: ['Eff. Tonnage', 'effective-tonnage', 'EffectiveTonnage', 'var(--dash-color-effective-tonnage)', totalEffectiveTonnage, ' kg'],
                           },
                         },
                         {
                           id: 'weightedTonnage',
-                          unit: 'kg',
                           variants: {
-                            total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', 'var(--color-weighted-tonnage)', totalWeightedTonnage.toLocaleString()],
-                            effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', 'var(--color-effective-weighted-tonnage)', totalEffectiveWeightedTonnage.toLocaleString()],
+                            total: ['W. Tonnage', 'weighted-tonnage', 'WeightedTonnage', 'var(--dash-color-weighted-tonnage)', totalWeightedTonnage, ' kg'],
+                            effective: ['Eff. W. Tonnage', 'effective-weighted-tonnage', 'EffectiveWeightedTonnage', 'var(--dash-color-effective-weighted-tonnage)', totalEffectiveWeightedTonnage, ' kg'],
                           },
                         },
                         {
                           id: 'tut',
-                          unit: 's',
-                          tightUnit: true,
                           variants: {
-                            total: ['TUT', 'tut', 'Tut', 'var(--color-tut)', totalTut.toLocaleString()],
-                            effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', 'var(--color-effective-tut)', totalEffectiveTut.toLocaleString()],
+                            total: ['TUT', 'tut', 'Tut', 'var(--dash-color-tut)', totalTut, 's'],
+                            effective: ['Eff. TUT', 'effective-tut', 'EffectiveTut', 'var(--dash-color-effective-tut)', totalEffectiveTut, 's'],
                           },
                         },
                         {
                           id: 'sets',
-                          unit: 'sets',
                           isBar: true,
                           variants: {
-                            total: ['Volume', 'sets', 'Sets', 'var(--color-sets)', totalSets.toLocaleString()],
+                            total: ['Volume', 'sets', 'Sets', 'var(--dash-color-sets)', totalSets, ' sets'],
                           },
                         },
                         {
                           id: 'fatigue',
-                          unit: '',
                           modes: ['systemic', 'local'],
                           variants: {
-                            systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', 'var(--color-fatigue)', totalFatigue.toLocaleString()],
-                            local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', 'var(--color-local-fatigue)', totalLocalFatigue.toLocaleString()],
+                            systemic: ['Systemic Fatigue', 'fatigue', 'Fatigue', 'var(--dash-color-fatigue)', totalFatigue, ''],
+                            local: ['Local Fatigue', 'local-fatigue', 'LocalFatigue', 'var(--dash-color-local-fatigue)', totalLocalFatigue, ''],
                           },
                         },
                       ].map((card) => {
                         const modeList = card.modes || Object.keys(card.variants);
                         const hasToggle = modeList.length > 1;
                         const mode = hasToggle ? (cardModes[card.id] || modeList[0]) : modeList[0];
-                        const [label, cls, metricKey, color, formattedNum] = card.variants[mode];
+                        const [label, cls, metricKey, color, val, suffix] = card.variants[mode];
                         const isFatigueMetric = cls === 'fatigue' || cls === 'local-fatigue';
                         const vals = sparkSeriesA[metricKey];
                         return (
                           <div key={card.id} className={`metric-summary-card ${cls}`} onClick={() => { setSelectedMetricDetail(cls); }}>
-                            <div className="metric-card-header">
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                               <span className="metric-label">{label}</span>
                               {hasToggle && (
                                 <CardModeToggle
@@ -1482,15 +1790,15 @@ const DashboardTab = ({
                                 />
                               )}
                             </div>
-                            <span className="metric-value">{renderMetricAmount(formattedNum, card.unit, card.tightUnit)}</span>
+                            <span className="metric-value">
+                              <RollingNumber value={val} suffix={suffix} />
+                            </span>
                             <TrendBadge values={vals} invertColor={isFatigueMetric} />
-                            <div className="metric-sparkline-wrap">
-                              {card.isBar ? (
-                                <MetricBarSparkline values={vals} color={color} />
-                              ) : (
-                                <MetricSparkline values={vals} color={color} gradId={`spark-${card.id}`} />
-                              )}
-                            </div>
+                            {card.isBar ? (
+                              <MetricBarSparkline values={vals} color={color} />
+                            ) : (
+                              <MetricSparkline values={vals} color={color} gradId={`spark-${card.id}`} />
+                            )}
                           </div>
                         );
                       })}
@@ -1502,8 +1810,8 @@ const DashboardTab = ({
 
                     {/* Muscle Group Volume */}
                     <div className="chart-container">
-                      <div className="chart-header">
-                        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div className="chart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
                           {dashMuscleMacro !== 'all' 
                             ? (muscleMetric === 'sets' ? `${dashMuscleMacro} Sub-group Volume` : `${dashMuscleMacro} Sub-group Reps`)
                             : (muscleMetric === 'sets' ? 'Muscle Group Volume' : 'Muscle Group Reps')}
@@ -1515,13 +1823,33 @@ const DashboardTab = ({
                           return (
                             <button
                               type="button"
-                              className="metric-toggle-btn"
                               onClick={() => setMuscleMetric(nextOpt.value)}
                               aria-label={`Switch to ${nextOpt.label}`}
                               title={`Switch to ${nextOpt.label}`}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '5px',
+                                padding: '0 9px',
+                                height: '24px',
+                                borderRadius: 'var(--button-radius)',
+                                border: '1px solid var(--border-color)',
+                                background: 'var(--bg-secondary)',
+                                boxShadow: 'var(--card-shadow)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.64rem',
+                                fontWeight: 500,
+                                letterSpacing: '0.03em',
+                                lineHeight: 1,
+                                textTransform: 'uppercase',
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                                transition: 'background 0.15s ease, border-color 0.15s ease',
+                              }}
                             >
-                              <span>{currentOpt.label}</span>
-                              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7, flexShrink: 0 }}>
+                              <span style={{ transform: 'translateY(0.5px)' }}>{currentOpt.label}</span>
+                              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
                                 <path d="M11 2l3 3-3 3" />
                                 <path d="M14 5H3" />
                                 <path d="M5 14l-3-3 3-3" />
@@ -1540,6 +1868,7 @@ const DashboardTab = ({
                         weekB={lastFullWeekB}
                         metric={muscleMetric}
                         isMobile={isMobile}
+                        palette={dashboardPalette}
                       />
                     </div>
 
@@ -1549,6 +1878,7 @@ const DashboardTab = ({
                       cumulativeCurveData={cumulativeCurveData}
                       displayMuscleData={displayMuscleData}
                       onOpenDetails={handleOpenTensionDetails}
+                      seriesColors={seriesColors}
                     />
 
                   </div>

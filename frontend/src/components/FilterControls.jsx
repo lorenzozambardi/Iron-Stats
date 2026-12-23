@@ -174,12 +174,11 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', ...style }}>
       {label && (
         <span style={{
-          fontSize: '0.6875rem',
+          fontSize: '0.68rem',
           fontWeight: 700,
-          lineHeight: 1.2,
           textTransform: 'uppercase',
           letterSpacing: '0.06em',
-          color: '#ffffff',
+          color: 'var(--text-primary)',
           whiteSpace: 'nowrap',
           minWidth: '92px',
           flexShrink: 0,
@@ -218,10 +217,10 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
           const opacity = Math.max(0.18, 1 - dist * 0.36);
           const scale = Math.max(0.84, 1 - dist * 0.07);
           const color = isCenter
-            ? '#ffffff'
+            ? 'var(--text-primary)'
             : dist < 1.35
-              ? '#a3a3a3'
-              : '#525252';
+              ? 'var(--text-secondary)'
+              : 'var(--text-muted)';
           const xPx = linearCenters
             ? linearCenters.pos[optIdx] - interpLinearX(virtualIdx)
             : (rel - fracOffset) * itemWidth;
@@ -413,12 +412,11 @@ export const DualWeekSlider = ({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
       <span style={{
-        fontSize: '0.6875rem',
+        fontSize: '0.68rem',
         fontWeight: 700,
-        lineHeight: 1.2,
         textTransform: 'uppercase',
         letterSpacing: '0.06em',
-        color: '#ffffff',
+        color: 'var(--text-primary)',
         whiteSpace: 'nowrap',
         minWidth: '92px',
         flexShrink: 0,
@@ -472,7 +470,7 @@ export const DualWeekSlider = ({
                 width: draggingThumb === 'from' ? '18px' : '14px',
                 height: draggingThumb === 'from' ? '18px' : '14px',
                 borderRadius: '50%',
-                background: '#ffffff',
+                background: 'var(--text-primary)',
                 border: `2px solid ${accentColor}`,
                 boxShadow: '0 1px 6px rgba(0,0,0,0.6)',
                 transform: 'translateX(-50%)',
@@ -492,7 +490,7 @@ export const DualWeekSlider = ({
                 width: draggingThumb === 'to' ? '18px' : '14px',
                 height: draggingThumb === 'to' ? '18px' : '14px',
                 borderRadius: '50%',
-                background: '#ffffff',
+                background: 'var(--text-primary)',
                 border: `2px solid ${accentColor}`,
                 boxShadow: '0 1px 6px rgba(0,0,0,0.6)',
                 transform: 'translateX(-50%)',
@@ -504,7 +502,7 @@ export const DualWeekSlider = ({
           )}
         </div>
 
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, lineHeight: 1.2, color: '#ffffff', whiteSpace: 'nowrap', flexShrink: 0, minWidth: '84px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', flexShrink: 0, minWidth: '84px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
           {rangeText}
         </span>
       </div>
@@ -584,7 +582,7 @@ export const TensionRomSlider = ({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
       {leftLabel && (
-        <span style={{ fontSize: '0.7rem', lineHeight: 1.2, color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
           {leftLabel}
         </span>
       )}
@@ -639,7 +637,7 @@ export const TensionRomSlider = ({
               width: '15px',
               height: '15px',
               borderRadius: '50%',
-              background: '#ffffff',
+              background: 'var(--text-primary)',
               border: '2px solid var(--accent-primary)',
               boxShadow: '0 1px 4px rgba(0, 0, 0, 0.45)',
               transform: `translate(-50%, -50%) scale(${dragging ? 1.15 : 1})`,
@@ -649,7 +647,7 @@ export const TensionRomSlider = ({
         </div>
       </div>
       {rightLabel && (
-        <span style={{ fontSize: '0.7rem', lineHeight: 1.2, color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500, userSelect: 'none', fontVariantNumeric: 'tabular-nums' }}>
           {rightLabel}
         </span>
       )}

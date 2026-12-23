@@ -218,7 +218,7 @@ export const ExerciseModal = ({
                     width: '16px',
                     height: '16px',
                     borderRadius: '50%',
-                    background: '#fafafa',
+                    background: 'var(--white)',
                     transition: 'left 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     boxShadow: '0 1px 3px rgba(0, 0, 0, 0.4)',
                   }}
@@ -428,7 +428,7 @@ export const ExerciseModal = ({
                         fontVariantNumeric: 'tabular-nums',
                         cursor: 'pointer',
                         background: active ? 'var(--accent-primary)' : 'var(--bg-primary)',
-                        color: active ? '#fff' : 'var(--text-secondary)',
+                        color: active ? 'var(--accent-primary-contrast, var(--white))' : 'var(--text-secondary)',
                         border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
                       }}
                     >
@@ -456,12 +456,12 @@ export const ExerciseModal = ({
                 boxShadow: 'var(--card-shadow)',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span className="chart-title" style={{ fontSize: '0.95rem', fontWeight: 600, color: '#fff' }}>
+                  <span className="chart-title" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--white)' }}>
                     Tension Profiles
                   </span>
                   {isMobile && (
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-                      ROM <strong style={{ color: '#fff', fontWeight: 600 }}>{tensionSliderPos}%</strong>
+                      ROM <strong style={{ color: 'var(--white)', fontWeight: 600 }}>{tensionSliderPos}%</strong>
                     </span>
                   )}
                 </div>
@@ -567,7 +567,7 @@ export const ExerciseModal = ({
                                 {m.name}
                               </span>
                             </span>
-                            <span style={{ fontSize: '0.76rem', color: '#ffffff', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                            <span style={{ fontSize: '0.76rem', color: 'var(--white)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                               {(normalizedY * 100).toFixed(1)}%
                             </span>
                           </div>
