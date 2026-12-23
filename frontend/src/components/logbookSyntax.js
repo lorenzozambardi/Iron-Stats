@@ -514,10 +514,55 @@ export function createLogbookSyntaxExtension({ mode = 'logbook' } = {}) {
   return ViewPlugin.fromClass(
     class {
       constructor(view) {
+        this.prevDoc = view.state.doc;
+        this.prevClassifications = mode === 'logbook' ? getDocClassifications(view.state.doc) : null;
         this.decorations = buildLogbookDecorations(view, mode);
       }
       update(update) {
-        if (update.docChanged || update.viewportChanged) {
+        if (update.docChanged) {
+          if (mode === 'logbook' && this.prevClassifications) {
+            let canKeep = true;
+            let editLineNum = -1;
+            let changeCount = 0;
+            update.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+              changeCount++;
+              if (!canKeep || changeCount > 1) {
+                canKeep = false;
+                return;
+              }
+              const lA1 = update.startState.doc.lineAt(fromA);
+              const lA2 = update.startState.doc.lineAt(toA);
+              if (lA1.number !== lA2.number || inserted.lines > 1) {
+                canKeep = false;
+                return;
+              }
+              const prevKind = this.prevClassifications[lA1.number - 1]?.kind;
+              if (prevKind === 'frontmatter' || prevKind === 'datesHeader' || prevKind === 'date' || prevKind === 'session' || prevKind === 'heading') {
+                canKeep = false;
+                return;
+              }
+              editLineNum = lA1.number;
+            });
+
+            if (canKeep && changeCount === 1 && editLineNum > 0) {
+              const newText = update.state.doc.line(editLineNum).text;
+              const trimmed = newText.trim();
+              const prevKind = this.prevClassifications[editLineNum - 1]?.kind;
+              const staysSimpleSet = prevKind === 'set' && isSetLine(trimmed) && !trimmed.startsWith('---');
+              if (staysSimpleSet) {
+                docClassificationCache.set(update.state.doc, this.prevClassifications);
+                this.prevDoc = update.state.doc;
+                this.decorations = buildLogbookDecorations(update.view, mode);
+                return;
+              }
+            }
+          }
+          this.prevDoc = update.state.doc;
+          this.prevClassifications = mode === 'logbook' ? getDocClassifications(update.state.doc) : null;
+          this.decorations = buildLogbookDecorations(update.view, mode);
+          return;
+        }
+        if (update.viewportChanged) {
           this.decorations = buildLogbookDecorations(update.view, mode);
           return;
         }

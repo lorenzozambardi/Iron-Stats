@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Calendar, Minus, Plus, Trash2 } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { MUSCLES, isDateLine, isDatesHeader } from '../parser';
 import {
   SM_BENCH_MAX_ANGLE,
@@ -673,6 +673,8 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
 const EasySessionGroup = memo(function EasySessionGroup({
   sess,
   sIdx,
+  isCollapsed,
+  onToggleCollapse,
   muscleMap,
   updateSessionTitle,
   addSessionDate,
@@ -706,6 +708,15 @@ const EasySessionGroup = memo(function EasySessionGroup({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+          <button
+            type="button"
+            onClick={() => onToggleCollapse(sIdx)}
+            aria-label={isCollapsed ? 'Expand session' : 'Collapse session'}
+            aria-expanded={!isCollapsed}
+            style={{ ...iconButtonStyle(26), flexShrink: 0 }}
+          >
+            {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+          </button>
           <span
             style={{
               fontSize: '0.68rem',
@@ -779,7 +790,9 @@ const EasySessionGroup = memo(function EasySessionGroup({
         </button>
       </div>
 
-      {/* Session Dates Bar */}
+      {/* Session Dates Bar & Exercises (mounted only when expanded) */}
+      {!isCollapsed && (
+      <>
       {Array.isArray(sess.dates) && sess.dates.length > 0 && (
         <div
           style={{
@@ -884,20 +897,50 @@ const EasySessionGroup = memo(function EasySessionGroup({
           <Plus size={13} /> Session
         </button>
       </div>
+      </>
+      )}
     </div>
   );
 });
 
 const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb = [] }) {
   const [sessions, setSessions] = useState(() => parseLogbookToStructure(logbookText));
+  const [expandedSessions, setExpandedSessions] = useState(() => new Set([0]));
   const sessionsRef = useRef(sessions);
   const lastEmittedTextRef = useRef(logbookText);
+  const emitTimerRef = useRef(null);
+  const dirtyEmitRef = useRef(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const exercisesDbRef = useRef(exercisesDb);
   exercisesDbRef.current = exercisesDb;
 
+  const toggleSessionCollapse = useCallback((sIdx) => {
+    setExpandedSessions((prev) => {
+      const next = new Set(prev);
+      if (next.has(sIdx)) next.delete(sIdx);
+      else next.add(sIdx);
+      return next;
+    });
+  }, []);
+
+  const flushPendingEmit = useCallback(() => {
+    if (emitTimerRef.current) {
+      clearTimeout(emitTimerRef.current);
+      emitTimerRef.current = null;
+    }
+    if (dirtyEmitRef.current) {
+      dirtyEmitRef.current = false;
+      const newText = serializeStructureToText(sessionsRef.current, overrideLinesRef.current);
+      lastEmittedTextRef.current = newText;
+      onChangeRef.current(newText);
+    }
+  }, []);
+
+  useEffect(() => flushPendingEmit, [flushPendingEmit]);
+
   useEffect(() => {
+    if (dirtyEmitRef.current) return;
     if (
       logbookText === lastEmittedTextRef.current ||
       logbookText === formatLogbookSpaces(lastEmittedTextRef.current)
@@ -908,6 +951,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
     const parsed = parseLogbookToStructure(logbookText);
     sessionsRef.current = parsed;
     setSessions(parsed);
+    setExpandedSessions(new Set([0]));
   }, [logbookText]);
 
   const overrideLines = useMemo(() => {
@@ -926,9 +970,16 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
     if (next === prev) return;
     sessionsRef.current = next;
     setSessions(next);
-    const newText = serializeStructureToText(next, overrideLinesRef.current);
-    lastEmittedTextRef.current = newText;
-    onChangeRef.current(newText);
+    dirtyEmitRef.current = true;
+    if (emitTimerRef.current) clearTimeout(emitTimerRef.current);
+    emitTimerRef.current = setTimeout(() => {
+      emitTimerRef.current = null;
+      if (!dirtyEmitRef.current) return;
+      dirtyEmitRef.current = false;
+      const newText = serializeStructureToText(sessionsRef.current, overrideLinesRef.current);
+      lastEmittedTextRef.current = newText;
+      onChangeRef.current(newText);
+    }, 150);
   }, []);
 
   const updateSessionTitle = useCallback((sIdx, newTitle) => {
@@ -950,6 +1001,12 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
       const newSessions = [...prev];
       newSessions.splice(targetIndex, 0, newSess);
       return newSessions;
+    });
+    setExpandedSessions(prev => {
+      const next = new Set();
+      for (const idx of prev) next.add(idx >= targetIndex ? idx + 1 : idx);
+      next.add(targetIndex);
+      return next;
     });
   }, [commitSessions]);
 
@@ -1236,6 +1293,8 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
           key={sIdx}
           sess={sess}
           sIdx={sIdx}
+          isCollapsed={!expandedSessions.has(sIdx)}
+          onToggleCollapse={toggleSessionCollapse}
           muscleMap={muscleMap}
           updateSessionTitle={updateSessionTitle}
           addSessionDate={addSessionDate}

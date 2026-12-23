@@ -1,11 +1,15 @@
 import { foldService } from '@codemirror/language';
+import { StateField } from '@codemirror/state';
 import { isDateLine, isDatesHeader } from '../parser';
+
+const OLD_WORD_RE = /\bold\s+/gi;
+const OLD_DETECT_RE = /\bold\s/i;
 
 export const isSetLine = (str) => {
   if (!str) return false;
   const trimmed = str.split('--')[0].trim();
   if (isDateLine(trimmed) || trimmed.includes('|')) return false;
-  const noOld = trimmed.replace(/(?:\b|(?<=^))old\s+/gi, '').trim();
+  const noOld = OLD_DETECT_RE.test(trimmed) ? trimmed.replace(OLD_WORD_RE, '').trim() : trimmed;
   if (!noOld || !/\d/.test(noOld)) return false;
   if (/(?:^|\s)-?[\d.]+(?:\/-?[\d.]+)*\s*\.\./.test(noOld)) return true;
   if (/^-?[\d.]+\s*,\s*\d{2,4}[/-]\d{2}[/-]\d{2,4}$/.test(noOld)) return true;
@@ -120,8 +124,73 @@ const computeFoldMap = (doc) => {
   return map;
 };
 
+const isStructuralFoldLine = (text) => {
+  const trimmed = text.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('#') || isDatesHeader(trimmed) || isDateLine(trimmed)) return true;
+  if (trimmed.toLowerCase().startsWith('override:')) return true;
+  return !isSetLine(trimmed);
+};
+
+export const foldMapField = StateField.define({
+  create(state) {
+    const map = computeFoldMap(state.doc);
+    foldRangesCache.set(state.doc, map);
+    return map;
+  },
+  update(prevMap, tr) {
+    if (!tr.docChanged) return prevMap;
+    let canShift = true;
+    let shiftAfter = Infinity;
+    let totalDelta = 0;
+    let changeCount = 0;
+
+    tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+      changeCount++;
+      if (!canShift || changeCount > 1) {
+        canShift = false;
+        return;
+      }
+      const lineA = tr.startState.doc.lineAt(fromA);
+      const lineAEnd = tr.startState.doc.lineAt(toA);
+      if (lineA.number !== lineAEnd.number || inserted.lines > 1) {
+        canShift = false;
+        return;
+      }
+      const lineB = tr.state.doc.line(lineA.number);
+      if (isStructuralFoldLine(lineA.text) || isStructuralFoldLine(lineB.text)) {
+        canShift = false;
+        return;
+      }
+      shiftAfter = lineA.from;
+      totalDelta = (toB - fromB) - (toA - fromA);
+    });
+
+    if (canShift && changeCount === 1) {
+      let nextMap;
+      if (totalDelta === 0) {
+        nextMap = prevMap;
+      } else {
+        nextMap = new Map();
+        for (const [ln, range] of prevMap.entries()) {
+          nextMap.set(ln, {
+            from: range.from >= shiftAfter ? range.from + totalDelta : range.from,
+            to: range.to >= shiftAfter ? range.to + totalDelta : range.to,
+          });
+        }
+      }
+      foldRangesCache.set(tr.state.doc, nextMap);
+      return nextMap;
+    }
+
+    const map = computeFoldMap(tr.state.doc);
+    foldRangesCache.set(tr.state.doc, map);
+    return map;
+  },
+});
+
 export const customFoldService = foldService.of((state, lineStart) => {
-  let map = foldRangesCache.get(state.doc);
+  let map = state.field(foldMapField, false) || foldRangesCache.get(state.doc);
   if (!map) {
     map = computeFoldMap(state.doc);
     foldRangesCache.set(state.doc, map);

@@ -5,7 +5,7 @@ import { foldGutter } from '@codemirror/language';
 import { Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { autocompletion } from '@codemirror/autocomplete';
-import { customFoldService } from './customFoldService';
+import { customFoldService, foldMapField } from './customFoldService';
 import { resolveImmediateSnippet } from './editorSnippets';
 import { createLogbookSyntaxExtension } from './logbookSyntax';
 import { isDateLine, isDatesHeader } from '../parser';
@@ -272,6 +272,7 @@ function FoldableEditor({
   );
 
   const extensions = useMemo(() => [
+    foldMapField,
     customFoldService,
     foldGutterExtension,
     syntaxExtension,

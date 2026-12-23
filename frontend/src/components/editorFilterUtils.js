@@ -9,6 +9,19 @@ const parseSessionNumber = (trimmed, prevSessionNum) => {
   return match ? parseInt(match[0], 10) : prevSessionNum + 1;
 };
 
+let cachedSessionsText = null;
+let cachedSessionsResult = null;
+const parseLogbookSessionsCached = (text) => {
+  const key = text || '';
+  if (cachedSessionsText === key && cachedSessionsResult) {
+    return cachedSessionsResult;
+  }
+  const parsed = parseLogbookSessions(key);
+  cachedSessionsText = key;
+  cachedSessionsResult = parsed;
+  return parsed;
+};
+
 /**
  * Parse a logbook markdown string into preamble + structured session blocks.
  * Preserves exact raw lines and line indices for lossless filtering and merging.
@@ -118,7 +131,7 @@ export function parseLogbookSessions(text) {
  * Extract available session numbers and microcycle numbers from raw logbook text.
  */
 export function getLogbookFilterMeta(text) {
-  const { sessions } = parseLogbookSessions(text);
+  const { sessions } = parseLogbookSessionsCached(text);
   const sessionNums = Array.from(new Set(sessions.map(s => s.sessionNum))).sort((a, b) => a - b);
 
   const getWeeksForSession = (sessionVal) => {
@@ -155,7 +168,7 @@ export function filterLogbookText(fullText, { session = 'all', weekFrom = 'all',
     return { text: fullText, lineMap: null, isFiltered: false };
   }
 
-  const { lines, sessions } = parseLogbookSessions(fullText);
+  const { lines, sessions } = parseLogbookSessionsCached(fullText);
   const matchingSessions = hasSessionFilter
     ? sessions.filter(s => s.sessionNum === Number(session))
     : sessions;
@@ -291,7 +304,7 @@ export function mergeFilteredLogbook(fullText, editedSlice, { session = 'all', w
     return editedSlice;
   }
 
-  const { lines, preambleLines, sessions } = parseLogbookSessions(fullText);
+  const { lines, preambleLines, sessions } = parseLogbookSessionsCached(fullText);
 
   // Case 1: Session-only filter — exact line-range splice
   if (hasSessionFilter && !hasWeekFilter) {
@@ -311,7 +324,7 @@ export function mergeFilteredLogbook(fullText, editedSlice, { session = 'all', w
   }
 
   // Case 2: Microcycle range filter (with optional session filter)
-  const { sessions: editedSessions } = parseLogbookSessions(editedSlice);
+  const { sessions: editedSessions } = parseLogbookSessionsCached(editedSlice);
   const editedByNum = new Map();
   for (const es of editedSessions) {
     if (!editedByNum.has(es.sessionNum)) {

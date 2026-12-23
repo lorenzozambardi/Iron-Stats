@@ -101,6 +101,13 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
 
   const dragStepPx = Math.max(56, itemWidth * 1.35);
 
+  const wheelRafRef = useRef(null);
+  const pendingVirtualRef = useRef(null);
+
+  useEffect(() => () => {
+    if (wheelRafRef.current !== null) cancelAnimationFrame(wheelRafRef.current);
+  }, []);
+
   const handlePointerMove = (e) => {
     if (!dragRef.current.active) return;
     if (dragRef.current.pointerId !== undefined && e.pointerId !== dragRef.current.pointerId) return;
@@ -121,7 +128,15 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
     const rawNext = dragRef.current.startVirtual - dx / dragStepPx;
     const nextV = circular ? rawNext : Math.max(-0.25, Math.min(count - 0.75, rawNext));
     virtualRef.current = nextV;
-    setVirtualIdx(nextV);
+    pendingVirtualRef.current = nextV;
+    if (wheelRafRef.current === null) {
+      wheelRafRef.current = requestAnimationFrame(() => {
+        wheelRafRef.current = null;
+        if (pendingVirtualRef.current !== null) {
+          setVirtualIdx(pendingVirtualRef.current);
+        }
+      });
+    }
   };
 
   const handlePointerUp = (e) => {
@@ -202,8 +217,6 @@ export const LockWheelPicker = ({ label, options, value, onChange, itemWidth = 8
           cursor: count > 1 ? (isDragging ? 'grabbing' : 'ew-resize') : 'default',
           touchAction: 'none',
           userSelect: 'none',
-          WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 14%, #000 36%, #000 64%, rgba(0,0,0,0.45) 86%, transparent 100%)',
-          maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 14%, #000 36%, #000 64%, rgba(0,0,0,0.45) 86%, transparent 100%)',
         }}
       >
         {offsets.map((rel) => {
@@ -519,14 +532,13 @@ export const TensionRomSlider = ({
   ariaLabel = 'Range of motion percentage',
 }) => {
   const trackRef = useRef(null);
+  const trackRectRef = useRef(null);
   const activePointerIdRef = useRef(null);
   const [dragging, setDragging] = useState(false);
 
   const updateFromClientX = useCallback((clientX) => {
-    const el = trackRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
+    const rect = trackRectRef.current || trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
     onChange(Math.round(ratio * 100));
   }, [onChange]);
@@ -534,6 +546,9 @@ export const TensionRomSlider = ({
   const handlePointerDown = (e) => {
     e.preventDefault();
     activePointerIdRef.current = e.pointerId;
+    if (trackRef.current) {
+      trackRectRef.current = trackRef.current.getBoundingClientRect();
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -551,6 +566,7 @@ export const TensionRomSlider = ({
   const handlePointerUp = (e) => {
     if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
     activePointerIdRef.current = null;
+    trackRectRef.current = null;
     setDragging(false);
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
