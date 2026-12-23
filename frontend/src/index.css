@@ -3412,7 +3412,7 @@ input::-webkit-list-button {
   overflow: hidden;
   max-width: 130px;
   opacity: 1;
-  transition: opacity 0.14s ease;
+  transition: max-width 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
 }
 
 .mobile-editor-mode-group.is-collapsed {
