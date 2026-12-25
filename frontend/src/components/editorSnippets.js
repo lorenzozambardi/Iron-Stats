@@ -4,7 +4,7 @@
  * 2. Typing "eq" on a log line copies the previous microcycle line of the current exercise (if present).
  */
 
-import { isDateLine, isDatesHeader } from '../parser';
+import { isDateLine, isDatesHeader, isSkipLine } from '../parser';
 import { isSetLine } from './customFoldService';
 
 export function formatTodayDDMMYYYY(now = new Date()) {
@@ -29,6 +29,9 @@ export function findPreviousMicrocycleLine(docLines, currentLineIndex) {
     }
     if (isDateLine(trimmed)) {
       return null;
+    }
+    if (isSkipLine(trimmed)) {
+      continue;
     }
     if (isSetLine(trimmed)) {
       return trimmed;

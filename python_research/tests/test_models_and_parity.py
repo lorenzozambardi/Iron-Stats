@@ -862,6 +862,138 @@ def test_sm_bench_continuous_angle_functional_and_parser() -> None:
     assert "SM Bench" not in solver_names
 
 
+def test_skipped_microcycles_dates_comments_and_extract_stats_parity() -> None:
+    import importlib.util
+    from pathlib import Path
+
+    from analyzer.parser import (
+        is_date_line,
+        is_dates_block_line,
+        is_skip_line,
+        parse_date_token_to_iso,
+    )
+
+    assert is_skip_line("skip")
+    assert is_skip_line("  SKIP -- chiusura Natale  ")
+    assert not is_skip_line("skipping")
+    assert not is_skip_line("skip 10")
+    assert is_date_line("18-12-2026 -- vulken rubato")
+    assert parse_date_token_to_iso("18-12-2026 -- vulken rubato") == "2026-12-18"
+    assert is_dates_block_line("skip -- Natale")
+    assert not is_date_line("-- standalone comment")
+
+    log = (
+        "# 1\n"
+        "Dates:\n"
+        "07-12-2026\n"
+        "14-12-2026 -- nota sessione\n"
+        "21-12-2026\n"
+        "28-12-2026\n"
+        "\n"
+        "Lat Machine | 3' | 1-0-2-0\n"
+        "100.. 10, 8\n"
+        "100.. 11, 8\n"
+        "100.. 11, 9\n"
+        "105.. 10, 8\n"
+        "\n"
+        "# 2\n"
+        "Dates:\n"
+        "12-12-2026\n"
+        "19-12-2026\n"
+        "skip -- chiusura Natale\n"
+        "02-01-2027\n"
+        "\n"
+        "RDL | 3' | 1-0-2-1\n"
+        "160.. 6\n"
+        "160.. 7\n"
+        "165..\n"
+        "\n"
+        "Leg Curl | 2' | 1-0-2-1\n"
+        "30.. 8, 7\n"
+        "30.. 9, 7\n"
+        "skip -- explicit duplicate skip\n"
+        "30.. 10, 8\n"
+    )
+
+    parsed = analyze_workout_log(log, exercises_list)
+    assert len(parsed) == 3
+
+    # Session 1 keeps all 4 weeks with inline date comment parsed properly
+    s1_lat = parsed[0]
+    assert [w.week_num for w in s1_lat.weeks] == [1, 2, 3, 4]
+    assert [w.date for w in s1_lat.weeks] == ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]
+    assert all(not w.skipped for w in s1_lat.weeks)
+
+    # Session 2 RDL auto-inserts skipped m3 and carries forward m2 reps into m4 (165.. -> 7 reps)
+    s2_rdl = parsed[1]
+    assert [(w.week_num, w.skipped, w.date, len(w.sets)) for w in s2_rdl.weeks] == [
+        (1, False, "2026-12-12", 1),
+        (2, False, "2026-12-19", 1),
+        (3, True, None, 0),
+        (4, False, "2027-01-02", 1),
+    ]
+    assert s2_rdl.weeks[3].sets[0].load == pytest.approx(165.0)
+    assert s2_rdl.weeks[3].sets[0].base_reps == 7
+
+    # Session 2 Leg Curl with explicit `skip` at m3 consumes slot 3 once (no double skip)
+    s2_lc = parsed[2]
+    assert [(w.week_num, w.skipped, w.date, len(w.sets)) for w in s2_lc.weeks] == [
+        (1, False, "2026-12-12", 2),
+        (2, False, "2026-12-19", 2),
+        (3, True, None, 0),
+        (4, False, "2027-01-02", 2),
+    ]
+
+    # calculate_metrics emits no row for skipped session #2 in m3
+    m_s2_w3 = calculate_metrics(parsed, target_session=2, target_week=3)
+    assert m_s2_w3 == []
+    m_s2_w4 = calculate_metrics(parsed, target_session=2, target_week=4)
+    assert len(m_s2_w4) == 2
+
+    # Trailing session skip in Dates: materializes trailing skipped WeekData
+    trailing_log = (
+        "# 1\n"
+        "Dates:\n"
+        "12-12-2026\n"
+        "19-12-2026\n"
+        "skip -- Natale\n"
+        "\n"
+        "RDL | 3' |\n"
+        "160.. 6\n"
+        "160.. 7\n"
+    )
+    trailing_parsed = analyze_workout_log(trailing_log, exercises_list)
+    assert [(w.week_num, w.skipped, len(w.sets)) for w in trailing_parsed[0].weeks] == [
+        (1, False, 1),
+        (2, False, 1),
+        (3, True, 0),
+    ]
+
+    # extract_stats.py parity: m3 excluded from full microcycles; session 2 skips m3 without fake 0 drop
+    script_path = Path(__file__).resolve().parents[1] / "scripts" / "extract_stats.py"
+    spec = importlib.util.spec_from_file_location("extract_stats_mod", script_path)
+    assert spec is not None and spec.loader is not None
+    extract_stats = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extract_stats)
+
+    sessions, all_weeks, full_weeks, fell_back = extract_stats.get_sessions_and_weeks(parsed, None, False)
+    assert sessions == [1, 2]
+    assert all_weeks == [1, 2, 3, 4]
+    assert full_weeks == [1, 2, 4]
+    assert fell_back is False
+    assert extract_stats.get_skipped_sessions_by_week(parsed, None) == {3: [2]}
+
+    _, s2_all, s2_full, _ = extract_stats.get_sessions_and_weeks(parsed, 2, False)
+    assert s2_all == [1, 2, 4]
+    assert s2_full == [1, 2, 4]
+
+    comments = extract_stats.extract_inline_comments(log)
+    assert (1, "Dates (W2)", "nota sessione") in comments
+    assert (2, "skip (W3)", "chiusura Natale") in comments
+    assert (2, "Leg Curl (W3, skip)", "explicit duplicate skip") in comments
+
+
+
 
 
 

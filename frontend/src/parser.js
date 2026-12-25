@@ -37,6 +37,7 @@ export function isDatesHeader(line) {
  */
 const DATE_DMY_RE = /^(\d{2})[-/](\d{2})[-/](\d{4})$/;
 const DATE_YMD_RE = /^(\d{4})[-/](\d{2})[-/](\d{2})$/;
+const SKIP_LINE_RE = /^skip$/i;
 const CLEAN_NAME_REGEX = /(?:\b\d+s\b|\b\d+'\d*"|\b\d+"|\b(?:ultime|mezze|reps?|fermo|su|cheattate|dds|ds|macch|fullrom|cluster|set|bw|focus|contrazione|last|half|pause|down|up|cheated|machine|contraction)\b|(?<!\p{L})giù(?!\p{L}))/giu;
 const exerciseLookupCache = new WeakMap();
 const stretchFractionCache = new WeakMap();
@@ -58,9 +59,15 @@ const getExerciseLookupMaps = (exercises) => {
   return cached;
 };
 
+export function isSkipLine(line) {
+  if (typeof line !== 'string') return false;
+  const code = line.split('--')[0].trim();
+  return code.length > 0 && SKIP_LINE_RE.test(code);
+}
+
 export function parseDateTokenToISO(raw) {
   if (typeof raw !== 'string') return null;
-  const s = raw.trim();
+  const s = raw.split('--')[0].trim();
   if (s.length < 10 || s.length > 10) return null;
 
   let y;
@@ -90,9 +97,14 @@ export function parseDateTokenToISO(raw) {
 
 export function isDateLine(line) {
   if (typeof line !== 'string') return false;
-  const s = line.trim();
+  const s = line.split('--')[0].trim();
+  if (!s) return false;
   if (s === '-') return true;
   return parseDateTokenToISO(s) !== null;
+}
+
+export function isDatesBlockLine(line) {
+  return isDateLine(line) || isSkipLine(line);
 }
 
 export const MUSCLES = {
@@ -905,6 +917,25 @@ export function parseLogbook(logText, exercises) {
   let inDatesBlock = false;
   let startIdx = 0;
 
+  const advanceSessionSkippedWeeks = (exerciseItem, sessionNum, weekNum) => {
+    const slots = sessionDates.get(sessionNum);
+    if (!slots || slots.length === 0) return weekNum;
+    let wk = weekNum;
+    while (wk - 1 < slots.length && slots[wk - 1].skipped) {
+      const slot = slots[wk - 1];
+      exerciseItem.weeks.push({
+        week_num: wk,
+        date: null,
+        sets: [],
+        skipped: true,
+        raw_line: slot.rawLine,
+        lineIndex: slot.lineIndex,
+      });
+      wk++;
+    }
+    return wk;
+  };
+
   // Skip leading closed YAML frontmatter block (`--- ... ---` / `...`)
   let firstNonEmpty = -1;
   for (let k = 0; k < lines.length; k++) {
@@ -955,8 +986,12 @@ export function parseLogbook(logText, exercises) {
       }
 
       if (inDatesBlock) {
+        if (isSkipLine(line)) {
+          sessionDates.get(currentSession).push({ date: null, skipped: true, rawLine: line, lineIndex: i });
+          continue;
+        }
         if (isDateLine(line)) {
-          sessionDates.get(currentSession).push(parseDateTokenToISO(line));
+          sessionDates.get(currentSession).push({ date: parseDateTokenToISO(line), skipped: false, rawLine: line, lineIndex: i });
           continue;
         }
         inDatesBlock = false;
@@ -967,6 +1002,21 @@ export function parseLogbook(logText, exercises) {
         /^(?:[-*_]\s*){3,}$/.test(line) ||
         /^[-*+]\s+/.test(line)
       ) {
+        continue;
+      }
+
+      if (isSkipLine(line)) {
+        if (currentExercise) {
+          currentExercise.weeks.push({
+            week_num: currentWeek,
+            date: null,
+            sets: [],
+            skipped: true,
+            raw_line: line,
+            lineIndex: i,
+          });
+          currentWeek++;
+        }
         continue;
       }
 
@@ -983,8 +1033,17 @@ export function parseLogbook(logText, exercises) {
         if (currentExercise) {
           let parsedSets = parseLine(line, i);
 
-          // Carry forward load if empty (e.g. "85.." or "85.., 75.." when reps exist from prev week)
-          if (parsedSets.length === 0 && lineNoComment.includes('..') && currentExercise.weeks.length > 0) {
+          let prevNonEmptyWeek = null;
+          for (let wIdx = currentExercise.weeks.length - 1; wIdx >= 0; wIdx--) {
+            const candidate = currentExercise.weeks[wIdx];
+            if (!candidate.skipped && candidate.sets.length > 0) {
+              prevNonEmptyWeek = candidate;
+              break;
+            }
+          }
+
+          // Carry forward load if empty (e.g. "85.." or "85.., 75.." when reps exist from prev non-skipped week)
+          if (parsedSets.length === 0 && lineNoComment.includes('..') && prevNonEmptyWeek) {
             const cleanCf = lineNoComment.replace(/(?:\b|(?<=^))old\s+/gi, '').trim();
             const rawTokens = cleanCf.split(',').map(t => t.trim()).filter(Boolean);
             const collectedLoads = [];
@@ -1009,7 +1068,7 @@ export function parseLogbook(logText, exercises) {
             }
             const loads = validCf && collectedLoads.length > 0 ? collectedLoads : null;
             if (loads) {
-              const prevSets = currentExercise.weeks[currentExercise.weeks.length - 1].sets;
+              const prevSets = prevNonEmptyWeek.sets;
               const dsDropCounters = new Map();
               let nonDsIdx = 0;
               parsedSets = prevSets.map((s) => {
@@ -1039,6 +1098,8 @@ export function parseLogbook(logText, exercises) {
           if (parsedSets.length === 0) {
             continue;
           }
+
+          currentWeek = advanceSessionSkippedWeeks(currentExercise, currentSession, currentWeek);
 
           const exObj = currentExercise.exercise_obj;
           const exStretch = computeExerciseStretchFraction(exObj);
@@ -1100,6 +1161,7 @@ export function parseLogbook(logText, exercises) {
             week_num: currentWeek,
             date: null,
             sets: parsedSets,
+            skipped: false,
             raw_line: line,
             lineIndex: i
           });
@@ -1143,7 +1205,20 @@ export function parseLogbook(logText, exercises) {
     const datesForSession = sessionDates.get(ex.session);
     if (!datesForSession || datesForSession.length === 0) continue;
     for (const wk of ex.weeks) {
-      wk.date = datesForSession[wk.week_num - 1] ?? null;
+      wk.date = datesForSession[wk.week_num - 1]?.date ?? null;
+    }
+    let nextWk = ex.weeks.length > 0 ? ex.weeks[ex.weeks.length - 1].week_num + 1 : 1;
+    while (nextWk - 1 < datesForSession.length && datesForSession[nextWk - 1].skipped) {
+      const slot = datesForSession[nextWk - 1];
+      ex.weeks.push({
+        week_num: nextWk,
+        date: null,
+        sets: [],
+        skipped: true,
+        raw_line: slot.rawLine,
+        lineIndex: slot.lineIndex,
+      });
+      nextWk++;
     }
   }
 
@@ -1176,6 +1251,7 @@ function resolveExerciseDistrSum(ex, targetMacro, targetSub) {
 }
 
 function accumulateWeekSetMetrics(wEx, wData, distrSum) {
+  if (wData.skipped || !wData.sets || wData.sets.length === 0) return null;
   const ex = wEx.exercise_obj;
   const exStretch = computeExerciseStretchFraction(ex);
   const exRest = wEx.rest_seconds ?? 120;

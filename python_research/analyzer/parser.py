@@ -75,6 +75,7 @@ RE_LOG_LINE_LOAD = re.compile(r"(?:^|\s)-?[\d.]+(?:/-?[\d.]+)*\s*\.\.")
 RE_DATES_HEADER = re.compile(r"^dates:\s*$", re.IGNORECASE)
 RE_DATE_DMY = re.compile(r"^(\d{2})[-/](\d{2})[-/](\d{4})$")
 RE_DATE_YMD = re.compile(r"^(\d{4})[-/](\d{2})[-/](\d{2})$")
+RE_SKIP_LINE = re.compile(r"^skip$", re.IGNORECASE)
 
 HARD_MAP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
@@ -89,11 +90,18 @@ def is_dates_header(line: str) -> bool:
     return isinstance(line, str) and bool(RE_DATES_HEADER.match(line.strip()))
 
 
+def is_skip_line(line: str) -> bool:
+    if not isinstance(line, str):
+        return False
+    code = line.split("--", 1)[0].strip()
+    return bool(code and RE_SKIP_LINE.match(code))
+
+
 def parse_date_token_to_iso(raw: str) -> str | None:
-    """Parses DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD into ISO YYYY-MM-DD."""
+    """Parses DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD (ignoring trailing `--` comments) into ISO YYYY-MM-DD."""
     if not isinstance(raw, str):
         return None
-    s = raw.strip()
+    s = raw.split("--", 1)[0].strip()
     if not s or s == "-":
         return None
 
@@ -118,10 +126,16 @@ def parse_date_token_to_iso(raw: str) -> str | None:
 def is_date_line(line: str) -> bool:
     if not isinstance(line, str):
         return False
-    s = line.strip()
+    s = line.split("--", 1)[0].strip()
+    if not s:
+        return False
     if s == "-":
         return True
     return parse_date_token_to_iso(s) is not None
+
+
+def is_dates_block_line(line: str) -> bool:
+    return is_date_line(line) or is_skip_line(line)
 
 
 def match_exercise(raw_name: str, exercises: list[Exercise]) -> Exercise | None:
@@ -448,10 +462,23 @@ def analyze_workout_log(
                                 )
 
     workout_data = []
-    session_dates: dict[int, list[str | None]] = {}
+    session_dates: dict[int, list[tuple[str | None, bool]]] = {}
     current_exercise, current_week, current_session = None, 1, 0
     in_dates_block = False
     start_idx = 0
+
+    def advance_session_skipped_weeks(
+        ex_item: WorkoutExercise,
+        sess_num: int,
+        wk_num: int,
+    ) -> int:
+        slots = session_dates.get(sess_num)
+        if not slots:
+            return wk_num
+        while wk_num - 1 < len(slots) and slots[wk_num - 1][1]:
+            ex_item.weeks.append(WeekData(week_num=wk_num, sets=[], date=None, skipped=True))
+            wk_num += 1
+        return wk_num
 
     first_non_empty = next((k for k, rl in enumerate(raw_lines) if rl.strip()), -1)
     if first_non_empty != -1 and raw_lines[first_non_empty].strip() == "---":
@@ -486,8 +513,11 @@ def analyze_workout_log(
                 continue
 
             if in_dates_block:
+                if is_skip_line(line):
+                    session_dates[current_session].append((None, True))
+                    continue
                 if is_date_line(line):
-                    session_dates[current_session].append(parse_date_token_to_iso(line))
+                    session_dates[current_session].append((parse_date_token_to_iso(line), False))
                     continue
                 in_dates_block = False
 
@@ -496,6 +526,14 @@ def analyze_workout_log(
                 or RE_HR_LINE.match(line)
                 or RE_BULLET_LINE.match(line)
             ):
+                continue
+
+            if is_skip_line(line):
+                if current_exercise:
+                    current_exercise.weeks.append(
+                        WeekData(week_num=current_week, sets=[], date=None, skipped=True)
+                    )
+                    current_week += 1
                 continue
 
             line_no_comment = line.split("--", 1)[0]
@@ -515,7 +553,11 @@ def analyze_workout_log(
             ):
                 if current_exercise:
                     parsed_sets = parse_line(line, i)
-                    if not parsed_sets and ".." in line_no_comment and current_exercise.weeks:
+                    prev_non_empty_week = next(
+                        (wk for wk in reversed(current_exercise.weeks) if not wk.skipped and wk.sets),
+                        None,
+                    )
+                    if not parsed_sets and ".." in line_no_comment and prev_non_empty_week is not None:
                         clean_cf = RE_OLD_PREFIX.sub("", line_no_comment).strip()
                         raw_tokens = [t.strip() for t in clean_cf.split(",") if t.strip()]
                         collected_loads: list[float] = []
@@ -536,7 +578,7 @@ def analyze_workout_log(
                             collected_loads.extend(parsed_tok_loads)
                         loads = collected_loads if (valid_cf and collected_loads) else None
                         if loads:
-                            prev_sets = current_exercise.weeks[-1].sets
+                            prev_sets = prev_non_empty_week.sets
                             ds_drop_counters: dict[str, int] = {}
                             non_ds_idx = 0
                             carried: list[SetData] = []
@@ -564,6 +606,10 @@ def analyze_workout_log(
 
                     if not parsed_sets:
                         continue
+
+                    current_week = advance_session_skipped_weeks(
+                        current_exercise, current_session, current_week
+                    )
 
                     ex_obj = current_exercise.exercise_obj
                     ex_stretch = ex_obj.stretch_fraction() if ex_obj else 0.3333
@@ -651,6 +697,10 @@ def analyze_workout_log(
         for wk in w_ex.weeks:
             idx = wk.week_num - 1
             if 0 <= idx < len(dates_for_session):
-                wk.date = dates_for_session[idx]
+                wk.date = dates_for_session[idx][0]
+        next_wk = (w_ex.weeks[-1].week_num + 1) if w_ex.weeks else 1
+        while next_wk - 1 < len(dates_for_session) and dates_for_session[next_wk - 1][1]:
+            w_ex.weeks.append(WeekData(week_num=next_wk, sets=[], date=None, skipped=True))
+            next_wk += 1
 
     return workout_data

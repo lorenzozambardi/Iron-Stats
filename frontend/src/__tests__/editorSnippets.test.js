@@ -102,5 +102,22 @@ describe('editorSnippets', () => {
     expect(
       resolveImmediateSnippet({ lineText: 'eq extra', cursorCol: 2, docLines, lineIndex: 9 })
     ).toBeNull();
+
+    // Skips over `skip` microcycle lines to copy the last performed set line
+    const skipDoc = [
+      '# 5',
+      "RDL | 3' | 1-0-2-1",
+      '160.. 7',
+      'skip -- Natale',
+      'eq',
+    ];
+    expect(findPreviousMicrocycleLine(skipDoc, 4)).toBe('160.. 7');
+    expect(
+      resolveImmediateSnippet({ lineText: 'eq', cursorCol: 2, docLines: skipDoc, lineIndex: 4 })
+    ).toEqual({
+      replaceFromCol: 0,
+      replaceToCol: 2,
+      insert: '160.. 7',
+    });
   });
 });

@@ -76,4 +76,30 @@ describe('formatLogbookSpaces', () => {
     const input = '  90 ..9 + 2 ,  7@ 8 -- keep + / @ .. intact  \n';
     expect(formatLogbookSpaces(input)).toBe('90.. 9+2, 7@8 -- keep + / @ .. intact\n');
   });
+
+  it('normalizes skip lines and date lines with inline comments', () => {
+    const input = [
+      '# 5',
+      'Dates:',
+      '  18-12-2026   --   vulken rubato  ',
+      '  SKIP   -- chiusura Natale  ',
+      '',
+      "RDL | 3'",
+      '160.. 6',
+      '  Skip  ',
+    ].join('\n');
+
+    const expected = [
+      '# 5',
+      'Dates:',
+      '18-12-2026 -- vulken rubato',
+      'skip -- chiusura Natale',
+      '',
+      "RDL | 3'",
+      '160.. 6',
+      'skip',
+    ].join('\n');
+
+    expect(formatLogbookSpaces(input)).toBe(expected);
+  });
 });

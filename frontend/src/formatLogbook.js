@@ -1,5 +1,5 @@
 import { isSetLine } from './components/customFoldService';
-import { isDateLine, isDatesHeader } from './parser';
+import { isDateLine, isDatesHeader, isSkipLine } from './parser';
 
 /**
  * Normalizes horizontal whitespace in a logbook markdown string.
@@ -23,8 +23,17 @@ export const formatLogbookSpaces = (text) => {
         line = line.replace(/^(#+)\s*(?=\S)/, '$1 ');
       } else if (isDatesHeader(line)) {
         line = 'Dates:';
+      } else if (isSkipLine(line)) {
+        const commentIdx = line.indexOf('--');
+        const commentPart = commentIdx === -1 ? '' : ` ${line.slice(commentIdx).trim()}`;
+        line = `skip${commentPart}`;
       } else if (isDateLine(line)) {
-        // Keep date lines untouched
+        const commentIdx = line.indexOf('--');
+        if (commentIdx !== -1) {
+          const datePart = line.slice(0, commentIdx).trimEnd();
+          const commentPart = line.slice(commentIdx).trim();
+          line = `${datePart} ${commentPart}`;
+        }
       } else if (/^override:/i.test(line)) {
         line = line
           .replace(/^override:\s*/i, 'override: ')

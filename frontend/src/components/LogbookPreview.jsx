@@ -70,15 +70,21 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
 
     return Object.entries(sessions).map(([sessNum, exercises]) => {
       const latestWeek = Math.max(...exercises.flatMap(e => e.weeks.map(w => w.week_num)), 1);
+      const activeWeekNums = exercises.flatMap(e => e.weeks.filter(w => !w.skipped && w.sets.length > 0).map(w => w.week_num));
+      const latestActiveWeek = activeWeekNums.length > 0 ? Math.max(...activeWeekNums) : latestWeek;
+      const isLatestWeekSkipped = exercises.some(e => e.weeks.some(w => w.week_num === latestWeek && w.skipped)) &&
+        !exercises.some(e => e.weeks.some(w => w.week_num === latestWeek && !w.skipped && w.sets.length > 0));
       let totalEffReps = 0;
       const muscleEffReps = {};
 
       exercises.forEach(ex => {
-        const wk = ex.weeks.find(w => w.week_num === latestWeek);
+        const wk = ex.weeks.find(w => w.week_num === latestActiveWeek && !w.skipped);
         if (wk && ex.exercise_obj) {
           let exEffReps = 0;
           wk.sets.forEach(s => { exEffReps += (s.effectiveReps || 0); });
-          totalEffReps += exEffReps;
+          if (latestActiveWeek === latestWeek) {
+            totalEffReps += exEffReps;
+          }
           Object.entries(ex.exercise_obj.muscles_distr).forEach(([sub, pct]) => {
             const pctVal = typeof pct === 'number' ? pct : (pct?.magnitude || 0);
             const main = MUSCLES[sub];
@@ -103,7 +109,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
         });
       });
 
-      return { sessNum, exercises, latestWeek, totalEffReps, qualifyingMuscles, firstDate, lastDate, groupedWeeksMap };
+      return { sessNum, exercises, latestWeek, isLatestWeekSkipped, totalEffReps, qualifyingMuscles, firstDate, lastDate, groupedWeeksMap };
     });
   }, [workoutData]);
 
@@ -117,7 +123,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
 
   return (
     <div className="logbook-preview-content">
-      {sessionsWithMeta.map(({ sessNum, exercises, latestWeek, totalEffReps, qualifyingMuscles, firstDate, lastDate, groupedWeeksMap }) => {
+      {sessionsWithMeta.map(({ sessNum, exercises, latestWeek, isLatestWeekSkipped, totalEffReps, qualifyingMuscles, firstDate, lastDate, groupedWeeksMap }) => {
         const dateRangeLabel = firstDate
           ? (firstDate === lastDate
               ? formatDisplayDate(firstDate, dateFormat)
@@ -133,7 +139,9 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                     <span className="preview-session-pill">{dateRangeLabel}</span>
                   )}
                   <span className="preview-session-pill">{exercises.length} ex</span>
-                  <span className="preview-session-pill">{totalEffReps.toFixed(0)} eff. reps · m{latestWeek}</span>
+                  <span className="preview-session-pill">
+                    {isLatestWeekSkipped ? `Skipped · m${latestWeek}` : `${totalEffReps.toFixed(0)} eff. reps · m${latestWeek}`}
+                  </span>
                 </div>
               </div>
               {qualifyingMuscles.length > 0 && (
@@ -274,7 +282,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                               )}
                             </span>
                             <span className="preview-week-count">
-                              {wk.sets.length} {wk.sets.length === 1 ? 'set' : 'sets'}
+                              {wk.skipped ? 'skipped' : `${wk.sets.length} ${wk.sets.length === 1 ? 'set' : 'sets'}`}
                             </span>
                           </div>
                           <div className="preview-sets-list">
@@ -330,7 +338,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                               }
                             })}
                             {wk.sets.length === 0 && (
-                              <div className="preview-no-sets">-</div>
+                              <div className="preview-no-sets">{wk.skipped ? 'Skipped' : '-'}</div>
                             )}
                           </div>
                         </div>

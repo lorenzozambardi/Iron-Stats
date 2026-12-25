@@ -452,6 +452,7 @@ class WeekData:
     week_num: int
     sets: list[SetData] = field(default_factory=list)
     date: str | None = None
+    skipped: bool = False
 
 
 @dataclass

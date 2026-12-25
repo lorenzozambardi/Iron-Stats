@@ -135,4 +135,29 @@ describe('customFoldService', () => {
     expect(bfFold.from).toBe(bfLine.to);
     expect(bfFold.to).toBe(state.doc.line(5).to);
   });
+
+  it('folds Dates: and exercise blocks containing skip lines and commented dates', () => {
+    const text = [
+      '# 5',
+      'Dates:',
+      '12-12-2026',
+      '18-12-2026 -- nota',
+      'skip -- chiusura Natale',
+      '',
+      "RDL | 3'",
+      '160.. 6',
+      'skip -- scarico',
+    ].join('\n');
+
+    const state = EditorState.create({
+      doc: text,
+      extensions: [customFoldService],
+    });
+
+    const datesFold = foldable(state, state.doc.line(2).from, state.doc.line(2).to);
+    expect(datesFold).toEqual({ from: state.doc.line(2).to, to: state.doc.line(5).to });
+
+    const exFold = foldable(state, state.doc.line(7).from, state.doc.line(7).to);
+    expect(exFold).toEqual({ from: state.doc.line(7).to, to: state.doc.line(9).to });
+  });
 });

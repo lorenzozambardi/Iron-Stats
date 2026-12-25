@@ -1,6 +1,47 @@
-import { isDateLine, isDatesHeader } from '../parser';
+import { isDateLine, isDatesBlockLine, isDatesHeader, isSkipLine } from '../parser';
 import { isSetLine } from './customFoldService';
 import { isWeekInRange } from './helpers';
+
+const getSessionSkipWeekSet = (sess) => {
+  const skipWeeks = new Set();
+  if (!sess?.datesBlock?.dateLines) return skipWeeks;
+  sess.datesBlock.dateLines.forEach((dl, idx) => {
+    if (isSkipLine(dl.text)) {
+      skipWeeks.add(idx + 1);
+    }
+  });
+  return skipWeeks;
+};
+
+const mapSetLinesWithWeeks = (setLines, skipWeekSet) => {
+  const out = [];
+  let wk = 1;
+  for (const sl of setLines) {
+    if (isSkipLine(sl.text)) {
+      out.push({ sl, weekNum: wk });
+      wk++;
+    } else {
+      while (skipWeekSet.has(wk)) {
+        wk++;
+      }
+      out.push({ sl, weekNum: wk });
+      wk++;
+    }
+  }
+  return out;
+};
+
+const spliceByWeekRange = (origList, editedList, weekFrom, weekTo, skipWeekSet) => {
+  if (!skipWeekSet || skipWeekSet.size === 0) {
+    return spliceRange(origList, editedList, weekFrom, weekTo);
+  }
+  const mapped = mapSetLinesWithWeeks(origList, skipWeekSet);
+  const fromNum = weekFrom === 'all' ? 1 : parseInt(weekFrom, 10);
+  const toNum = weekTo === 'all' ? Infinity : parseInt(weekTo, 10);
+  const before = mapped.filter(m => m.weekNum < fromNum).map(m => m.sl);
+  const after = mapped.filter(m => m.weekNum > toNum).map(m => m.sl);
+  return [...before, ...editedList, ...after];
+};
 
 const isSessionHeader = (trimmed) => /^#(?!#)/.test(trimmed);
 
@@ -80,7 +121,7 @@ export function parseLogbookSessions(text) {
     }
 
     if (inDatesBlock) {
-      if (isDateLine(trimmed)) {
+      if (isDatesBlockLine(trimmed)) {
         currentSession.datesBlock.dateLines.push({ lineIdx: i, text: raw });
         continue;
       }
@@ -100,7 +141,7 @@ export function parseLogbookSessions(text) {
       continue;
     }
 
-    if (isSetLine(trimmed)) {
+    if (isSetLine(trimmed) || isSkipLine(trimmed)) {
       if (currentExercise) {
         currentExercise.setLines.push({ lineIdx: i, text: raw });
       } else {
@@ -140,9 +181,14 @@ export function getLogbookFilterMeta(text) {
       : sessions.filter(s => s.sessionNum === Number(sessionVal));
     let maxWeeks = 0;
     for (const s of targetSessions) {
+      const skipWeeks = getSessionSkipWeekSet(s);
       for (const item of s.items) {
-        if (item.type === 'exercise' && item.setLines.length > maxWeeks) {
-          maxWeeks = item.setLines.length;
+        if (item.type === 'exercise') {
+          const mapped = mapSetLinesWithWeeks(item.setLines, skipWeeks);
+          const lastWk = mapped.length > 0 ? mapped[mapped.length - 1].weekNum : 0;
+          if (lastWk > maxWeeks) {
+            maxWeeks = lastWk;
+          }
         }
       }
       if (s.datesBlock && s.datesBlock.dateLines.length > maxWeeks) {
@@ -218,6 +264,7 @@ export function filterLogbookText(fullText, { session = 'all', weekFrom = 'all',
       sess.datesBlock &&
       sess.datesBlock.dateLines.some((_, idx) => isWeekInRange(idx + 1, weekFrom, weekTo))
     );
+    const skipWeeks = getSessionSkipWeekSet(sess);
     let hasEmittedContent = hasVisibleDates;
     for (const item of sess.items) {
       if (item.type === 'exercise') {
@@ -225,8 +272,8 @@ export function filterLogbookText(fullText, { session = 'all', weekFrom = 'all',
           pushLine('', null);
         }
         pushLine(item.headerLine, item.headerLineIdx);
-        item.setLines.forEach((sl, idx) => {
-          if (isWeekInRange(idx + 1, weekFrom, weekTo)) {
+        mapSetLinesWithWeeks(item.setLines, skipWeeks).forEach(({ sl, weekNum }) => {
+          if (isWeekInRange(weekNum, weekFrom, weekTo)) {
             pushLine(sl.text, sl.lineIdx);
           }
         });
@@ -424,10 +471,11 @@ export function mergeFilteredLogbook(fullText, editedSlice, { session = 'all', w
         }
         nextEdToInsert = Math.max(nextEdToInsert, edPos + 1);
 
+        const origSkipWeeks = getSessionSkipWeekSet(origSess);
         updatedItems.push({
           ...item,
           headerLine: matchedEd.headerLine,
-          setLines: spliceRange(item.setLines, matchedEd.setLines, weekFrom, weekTo),
+          setLines: spliceByWeekRange(item.setLines, matchedEd.setLines, weekFrom, weekTo, origSkipWeeks),
         });
       }
       // If unmatched, the exercise was deleted in the filtered view -> omit it

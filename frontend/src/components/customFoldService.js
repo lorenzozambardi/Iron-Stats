@@ -1,6 +1,6 @@
 import { foldService } from '@codemirror/language';
 import { StateField } from '@codemirror/state';
-import { isDateLine, isDatesHeader } from '../parser';
+import { isDateLine, isDatesBlockLine, isDatesHeader, isSkipLine } from '../parser';
 
 const OLD_WORD_RE = /\bold\s+/gi;
 const OLD_DETECT_RE = /\bold\s/i;
@@ -58,7 +58,7 @@ const computeFoldMap = (doc) => {
 
     // 1. Check if an active Dates: block continues or closes
     if (openDates) {
-      if (isDateLine(text)) {
+      if (isDatesBlockLine(text)) {
         openDates.lastDateTo = line.to;
         for (let i = 0; i < headerStack.length; i++) {
           headerStack[i].lastNonEmptyTo = line.to;
@@ -101,7 +101,7 @@ const computeFoldMap = (doc) => {
       continue;
     }
 
-    if (isSetLine(text)) {
+    if (isSetLine(text) || isSkipLine(text)) {
       if (openExercise) {
         openExercise.lastSetTo = line.to;
       }
@@ -127,7 +127,7 @@ const computeFoldMap = (doc) => {
 const isStructuralFoldLine = (text) => {
   const trimmed = text.trim();
   if (!trimmed) return true;
-  if (trimmed.startsWith('#') || isDatesHeader(trimmed) || isDateLine(trimmed)) return true;
+  if (trimmed.startsWith('#') || isDatesHeader(trimmed) || isDatesBlockLine(trimmed)) return true;
   if (trimmed.toLowerCase().startsWith('override:')) return true;
   return !isSetLine(trimmed);
 };

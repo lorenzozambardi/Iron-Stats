@@ -144,4 +144,42 @@ describe('editorFilterUtils', () => {
     expect(text).toContain('105.. 8');
     expect(text).not.toContain('100.. 8');
   });
+
+  it('aligns microcycle filtering and merging across session-level skip in Dates:', () => {
+    const skippedLog = [
+      '# 5',
+      'Dates:',
+      '12-12-2026',
+      '19-12-2026',
+      'skip -- Natale',
+      '02-01-2027',
+      '',
+      "RDL | 3'",
+      '160.. 6',
+      '160.. 7',
+      '165.. 6',
+    ].join('\n');
+
+    const meta = getLogbookFilterMeta(skippedLog);
+    expect(meta.getWeeksForSession('5')).toEqual([1, 2, 3, 4]);
+
+    // Filtering m4 shows 02-01-2027 and 165.. 6 (the 3rd line, aligned to m4)
+    const f4 = { session: '5', weekFrom: '4', weekTo: '4' };
+    const slice4 = filterLogbookText(skippedLog, f4);
+    expect(slice4.text).toContain('02-01-2027');
+    expect(slice4.text).toContain('165.. 6');
+    expect(slice4.text).not.toContain('160.. 7');
+
+    const edited4 = slice4.text.replace('165.. 6', '165.. 7');
+    const merged4 = mergeFilteredLogbook(skippedLog, edited4, f4);
+    expect(merged4).toContain('skip -- Natale');
+    expect(merged4).toContain('160.. 6\n160.. 7\n165.. 7');
+
+    // Filtering m3 shows the skip date line and does not expose m4 sets
+    const f3 = { session: '5', weekFrom: '3', weekTo: '3' };
+    const slice3 = filterLogbookText(skippedLog, f3);
+    expect(slice3.text).toContain('skip -- Natale');
+    expect(slice3.text).not.toContain('165.. 6');
+    expect(mergeFilteredLogbook(skippedLog, slice3.text, f3)).toBe(skippedLog);
+  });
 });

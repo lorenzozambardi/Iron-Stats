@@ -21,7 +21,7 @@ Dates:
 ```
 
 - Each line under `Dates:` corresponds in order to Week 1, Week 2, etc. for all exercises in that session.
-- Use `DD-MM-YYYY` (or `-` as a placeholder for a skipped/undated microcycle).
+- Use `DD-MM-YYYY` (with optional inline `-- comment`), `-` as a placeholder for an undated performed microcycle, or `skip` (optionally `skip -- reason`) to mark an entire skipped session while keeping subsequent microcycles aligned across sessions without biasing strength or weekly metrics.
 
 ## Exercise Header
 The first line of each block defines the basic parameters of the exercise. The information is separated by the `|` (pipe) symbol. The format is:
@@ -70,6 +70,10 @@ If the acronym `bw` (bodyweight) is present in the exercise notes, the "Load" in
 ### 5. RPE and Delimiters
 - Decimal numbers always use dot (`.`): `22.5..` for load, `@8.5` for RPE.
 - Sets are always separated by comma (`,`): `100.. 10@8.5, 8@9, 6`.
+
+### 6. Skipped Microcycles (`skip`)
+- **Entire session skipped**: place `skip` (optionally `skip -- reason`) on its microcycle line inside the session's `Dates:` block. You do not need to repeat `skip` under each exercise — subsequent logged lines automatically align to the next microcycle, carry-forward (`85..`) and `eq` reference the last performed week, and Dashboard/CLI analytics exclude the skipped session rather than plotting a fake drop to zero.
+- **Single exercise skipped**: write `skip` (optionally `skip -- reason`) as that exercise's weekly line to preserve alignment with the rest of the session while excluding the missing week from e1RM and progression trends.
 
 ## A Complete Example
 

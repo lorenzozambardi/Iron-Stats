@@ -696,7 +696,7 @@ const getFullWeeksList = (weeksList, targetSession, sessionsList, workoutData) =
     const d = workoutData[i];
     for (let j = 0; j < d.weeks.length; j++) {
       const w = d.weeks[j];
-      if (w.sets.length === 0) continue;
+      if (w.skipped || w.sets.length === 0) continue;
       activeSessions.add(d.session);
       let sessSet = weekSessionsMap.get(w.week_num);
       if (!sessSet) {
@@ -731,6 +731,7 @@ const buildWeeklyMetricsRows = (filteredData, targetSession, weeksList, targetMa
     if (targetSession !== null && wEx.session !== targetSession) continue;
     for (let j = 0; j < wEx.weeks.length; j++) {
       const w = wEx.weeks[j];
+      if (w.skipped || w.sets.length === 0) continue;
       const ms = isoDateToUtcMs(w.date);
       if (ms === null) continue;
       const cur = weekDateBounds.get(w.week_num);
@@ -1001,14 +1002,18 @@ const DashboardTab = ({
     return data;
   }, [isDashboardActive, compareMode, compareWorkoutData, deferredCmpSession, deferredMacro, deferredSubgroup]);
 
-  // Weeks available after session filter (program A)
+  // Weeks available after session filter (program A) — exclude skipped/empty microcycles
   const dashWeeksList = useMemo(() =>
-    (isDashboardActive ? Array.from(new Set(dashFilteredData.flatMap(d => d.weeks.map(w => w.week_num)))).sort((a, b) => a - b) : []),
+    (isDashboardActive
+      ? Array.from(new Set(dashFilteredData.flatMap(d => d.weeks.filter(w => !w.skipped && w.sets.length > 0).map(w => w.week_num)))).sort((a, b) => a - b)
+      : []),
   [isDashboardActive, dashFilteredData]);
 
-  // Weeks available for compare program B after its session filter
+  // Weeks available for compare program B after its session filter — exclude skipped/empty microcycles
   const cmpWeeksList = useMemo(() =>
-    (isDashboardActive && compareMode ? Array.from(new Set(cmpFilteredData.flatMap(d => d.weeks.map(w => w.week_num)))).sort((a, b) => a - b) : []),
+    (isDashboardActive && compareMode
+      ? Array.from(new Set(cmpFilteredData.flatMap(d => d.weeks.filter(w => !w.skipped && w.sets.length > 0).map(w => w.week_num)))).sort((a, b) => a - b)
+      : []),
   [isDashboardActive, compareMode, cmpFilteredData]);
 
   // Precompute complete weeks and metrics once per session/muscle change so week-slider drags are O(1)

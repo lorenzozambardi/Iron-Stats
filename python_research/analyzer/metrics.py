@@ -287,7 +287,7 @@ def calculate_metrics(
             if target_week is not None and w_data.week_num != target_week:
                 continue
             
-            if not w_data.sets:
+            if w_data.skipped or not w_data.sets:
                 continue
 
             n_sets = len(w_data.sets)

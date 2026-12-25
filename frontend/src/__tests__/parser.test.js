@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   isDatesHeader,
+  isDatesBlockLine,
+  isSkipLine,
   parseDateTokenToISO,
   isDateLine,
   parseRestTime,
@@ -372,6 +374,97 @@ Flat Barbell Bench | 2' |
       // # Pull increments session number; week 1 bare carry-forward skips appending empty WeekData
       expect(workoutData[1].session).toBe(2);
       expect(workoutData[1].weeks).toHaveLength(0);
+    });
+
+    it('supports session-level and exercise-level skip lines, Dates: inline comments, and carry-forward across skips', () => {
+      expect(isSkipLine('skip')).toBe(true);
+      expect(isSkipLine('  SKIP -- chiusura Natale  ')).toBe(true);
+      expect(isSkipLine('skipping')).toBe(false);
+      expect(isDateLine('18-12-2026 -- nota')).toBe(true);
+      expect(parseDateTokenToISO('18-12-2026 -- nota')).toBe('2026-12-18');
+      expect(isDatesBlockLine('skip -- Natale')).toBe(true);
+      expect(isDateLine('-- comment')).toBe(false);
+
+      const log = `# 1
+Dates:
+07-12-2026
+14-12-2026 -- nota sessione
+21-12-2026
+28-12-2026
+
+Lat Machine | 3' | 1-0-2-0
+100.. 10, 8
+100.. 11, 8
+100.. 11, 9
+105.. 10, 8
+
+# 2
+Dates:
+12-12-2026
+19-12-2026
+skip -- chiusura Natale
+02-01-2027
+
+Flat Barbell Bench | 3' | 1-0-2-0
+100.. 8, 7
+100.. 9, 7
+105..
+
+Leg Press 45 | 2' | 1-0-2-0
+200.. 10
+200.. 11
+skip -- duplicate explicit skip
+210.. 10`;
+
+      const parsed = parseLogbook(log, mockExercises);
+      expect(parsed).toHaveLength(3);
+
+      // Session 1 preserves all 4 weeks with inline date comment parsed cleanly
+      expect(parsed[0].weeks.map(w => [w.week_num, w.skipped, w.date])).toEqual([
+        [1, false, '2026-12-07'],
+        [2, false, '2026-12-14'],
+        [3, false, '2026-12-21'],
+        [4, false, '2026-12-28'],
+      ]);
+
+      // Session 2 Bench auto-inserts skipped m3 and carries forward m2 reps into m4
+      expect(parsed[1].weeks.map(w => [w.week_num, w.skipped, w.date, w.sets.length])).toEqual([
+        [1, false, '2026-12-12', 2],
+        [2, false, '2026-12-19', 2],
+        [3, true, null, 0],
+        [4, false, '2027-01-02', 2],
+      ]);
+      expect(parsed[1].weeks[3].sets.map(s => [s.load, s.base_reps])).toEqual([[105, 9], [105, 7]]);
+
+      // Session 2 Leg Press with explicit skip at m3 does not double-skip
+      expect(parsed[2].weeks.map(w => [w.week_num, w.skipped, w.date, w.sets.length])).toEqual([
+        [1, false, '2026-12-12', 1],
+        [2, false, '2026-12-19', 1],
+        [3, true, null, 0],
+        [4, false, '2027-01-02', 1],
+      ]);
+
+      // Skipped week emits zero metrics and never corrupts calculateMetricsByWeek
+      expect(calculateMetrics(parsed, 2, 3, null, null)).toEqual([]);
+      const byWeekS2 = calculateMetricsByWeek(parsed, 2, [1, 2, 4], null, null);
+      expect(byWeekS2.get(4).tonnage).toBeGreaterThan(byWeekS2.get(2).tonnage);
+
+      // Trailing session skip in Dates: materializes trailing skipped week
+      const trailingLog = `# 1
+Dates:
+12-12-2026
+19-12-2026
+skip -- Natale
+
+Lat Machine | 3' |
+100.. 10
+100.. 11`;
+      const trailingParsed = parseLogbook(trailingLog, mockExercises);
+      expect(trailingParsed[0].weeks.map(w => [w.week_num, w.skipped, w.sets.length])).toEqual([
+        [1, false, 1],
+        [2, false, 1],
+        [3, true, 0],
+      ]);
     });
   });
 });

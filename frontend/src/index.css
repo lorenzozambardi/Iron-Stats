@@ -588,6 +588,16 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--editor-color-dropset);
 }
 
+.foldable-editor-root .cm-log-skip {
+  font-variant-numeric: tabular-nums;
+}
+
+.foldable-editor-root .cm-log-skip-token {
+  color: var(--editor-color-muted);
+  font-style: italic;
+  font-weight: 600;
+}
+
 .foldable-editor-root .cm-log-comment-line,
 .foldable-editor-root .cm-log-comment {
   color: var(--editor-color-comment);

@@ -1,6 +1,6 @@
 import { RangeSetBuilder } from '@codemirror/state';
 import { Decoration, ViewPlugin } from '@codemirror/view';
-import { isDateLine, isDatesHeader } from '../parser';
+import { isDateLine, isDatesHeader, isSkipLine } from '../parser';
 import { isSetLine } from './customFoldService';
 
 /**
@@ -29,6 +29,8 @@ export const LOGBOOK_SYNTAX_CLASSES = Object.freeze({
   setAssisted: 'cm-log-set-assisted',
   setRpe: 'cm-log-set-rpe',
   setDropsetSep: 'cm-log-set-dropset-sep',
+  skipLine: 'cm-log-skip',
+  skipToken: 'cm-log-skip-token',
   commentLine: 'cm-log-comment-line',
   comment: 'cm-log-comment',
   frontmatterLine: 'cm-log-frontmatter',
@@ -252,6 +254,39 @@ export function tokenizeSetLine(text) {
 }
 
 /**
+ * Tokenizes a `skip` microcycle/session line (e.g. `skip -- deload`).
+ */
+export function tokenizeSkipLine(text) {
+  const tokens = [];
+  if (!text) return tokens;
+
+  const commentStart = findCommentStart(text, { allowInlineWithoutSpace: true });
+  const codeEnd = commentStart === -1 ? text.length : commentStart;
+  pushTrimmedToken(tokens, text, 0, codeEnd, LOGBOOK_SYNTAX_CLASSES.skipToken);
+
+  if (commentStart !== -1) {
+    pushTrimmedToken(tokens, text, commentStart, text.length, LOGBOOK_SYNTAX_CLASSES.comment);
+  }
+
+  return tokens;
+}
+
+/**
+ * Tokenizes a date line with optional trailing `--` comment.
+ */
+export function tokenizeDateLine(text) {
+  const tokens = [];
+  if (!text) return tokens;
+
+  const commentStart = findCommentStart(text, { allowInlineWithoutSpace: true });
+  if (commentStart !== -1) {
+    pushTrimmedToken(tokens, text, commentStart, text.length, LOGBOOK_SYNTAX_CLASSES.comment);
+  }
+
+  return tokens;
+}
+
+/**
  * Tokenizes an `override: ...` line (key and pipe separators muted).
  */
 export function tokenizeOverrideLine(text) {
@@ -334,6 +369,10 @@ export function classifyLogbookLines(docLines) {
     }
 
     if (inDatesBlock) {
+      if (isSkipLine(trimmed)) {
+        result[i] = { kind: 'skip' };
+        continue;
+      }
       if (isDateLine(trimmed)) {
         result[i] = { kind: 'date' };
         continue;
@@ -353,6 +392,11 @@ export function classifyLogbookLines(docLines) {
 
     if (trimmed.startsWith('--')) {
       result[i] = { kind: 'comment' };
+      continue;
+    }
+
+    if (isSkipLine(trimmed)) {
+      result[i] = { kind: 'skip' };
       continue;
     }
 
@@ -461,6 +505,11 @@ export function buildLogbookDecorations(view, mode = 'logbook') {
           break;
         case 'date':
           builder.add(line.from, line.from, Decoration.line({ class: LOGBOOK_SYNTAX_CLASSES.dateLine }));
+          addTokenMarks(builder, line.from, tokenizeDateLine(line.text));
+          break;
+        case 'skip':
+          builder.add(line.from, line.from, Decoration.line({ class: LOGBOOK_SYNTAX_CLASSES.skipLine }));
+          addTokenMarks(builder, line.from, tokenizeSkipLine(line.text));
           break;
         case 'override':
           builder.add(line.from, line.from, Decoration.line({ class: LOGBOOK_SYNTAX_CLASSES.overrideLine }));
@@ -537,7 +586,7 @@ export function createLogbookSyntaxExtension({ mode = 'logbook' } = {}) {
                 return;
               }
               const prevKind = this.prevClassifications[lA1.number - 1]?.kind;
-              if (prevKind === 'frontmatter' || prevKind === 'datesHeader' || prevKind === 'date' || prevKind === 'session' || prevKind === 'heading') {
+              if (prevKind === 'frontmatter' || prevKind === 'datesHeader' || prevKind === 'date' || prevKind === 'skip' || prevKind === 'session' || prevKind === 'heading') {
                 canKeep = false;
                 return;
               }

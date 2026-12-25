@@ -6,6 +6,8 @@ import {
   classifyLogbookLines,
   tokenizeExerciseLine,
   tokenizeSetLine,
+  tokenizeSkipLine,
+  tokenizeDateLine,
   tokenizeOverrideLine,
   buildLogbookDecorations,
   createLogbookSyntaxExtension,
@@ -94,6 +96,38 @@ describe('logbookSyntax', () => {
         'date',
         'exercise',
         'neutral',
+      ]);
+    });
+
+    it('classifies skip lines and commented date lines cleanly', () => {
+      const lines = [
+        '# 5',
+        'Dates:',
+        '12-12-2026',
+        '18-12-2026 -- nota',
+        'skip -- chiusura Natale',
+        '',
+        'RDL | 3\'',
+        '160.. 6',
+        'skip -- scarico',
+      ];
+      expect(classifyLogbookLines(lines).map((c) => c.kind)).toEqual([
+        'session',
+        'datesHeader',
+        'date',
+        'date',
+        'skip',
+        'blank',
+        'exercise',
+        'set',
+        'skip',
+      ]);
+      expect(sliceTokens('skip -- chiusura Natale', tokenizeSkipLine('skip -- chiusura Natale'))).toEqual([
+        { text: 'skip', className: C.skipToken },
+        { text: '-- chiusura Natale', className: C.comment },
+      ]);
+      expect(sliceTokens('18-12-2026 -- nota', tokenizeDateLine('18-12-2026 -- nota'))).toEqual([
+        { text: '-- nota', className: C.comment },
       ]);
     });
   });

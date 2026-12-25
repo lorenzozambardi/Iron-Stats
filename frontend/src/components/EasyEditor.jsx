@@ -1,6 +1,6 @@
 import { memo, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Calendar, ChevronDown, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
-import { MUSCLES, isDateLine, isDatesHeader } from '../parser';
+import { MUSCLES, isDateLine, isDatesBlockLine, isDatesHeader, isSkipLine } from '../parser';
 import {
   SM_BENCH_MAX_ANGLE,
   SM_BENCH_MIN_ANGLE,
@@ -13,6 +13,28 @@ import {
 import { formatLogbookSpaces } from '../formatLogbook';
 import { isSetLine } from './customFoldService';
 import { formatTodayDDMMYYYY } from './editorSnippets';
+
+function getExerciseWeekNumbers(weeks, sessionDates) {
+  const skipWeeks = new Set();
+  if (Array.isArray(sessionDates)) {
+    sessionDates.forEach((d, idx) => {
+      if (isSkipLine(d)) skipWeeks.add(idx + 1);
+    });
+  }
+  const nums = [];
+  let wkNum = 1;
+  for (const wk of weeks) {
+    if (wk.skipped) {
+      nums.push(wkNum);
+      wkNum++;
+    } else {
+      while (skipWeeks.has(wkNum)) wkNum++;
+      nums.push(wkNum);
+      wkNum++;
+    }
+  }
+  return nums;
+}
 
 function parseSetLineToSets(line) {
   if (!line || !line.trim()) return { sets: [], comment: '' };
@@ -64,7 +86,7 @@ function parseLogbookToStructure(text) {
     }
 
     if (inDatesBlock) {
-      if (isDateLine(line)) {
+      if (isDatesBlockLine(line)) {
         currentSession.dates.push(line);
         continue;
       }
@@ -73,9 +95,10 @@ function parseLogbookToStructure(text) {
 
     const lineNoComment = line.split('--')[0];
     const lineNoCommentTrim = lineNoComment.trim();
+    const isSkip = isSkipLine(line);
     const isSet = isSetLine(line);
 
-    if (!isSet && !isDateLine(lineNoCommentTrim) && !line.toLowerCase().startsWith('override:')) {
+    if (!isSet && !isSkip && !isDateLine(lineNoCommentTrim) && !line.toLowerCase().startsWith('override:')) {
       const parts = line.split('|').map(p => p.trim());
       const exName = parts[0];
       const rest = parts.length > 1 ? parts[1] : '';
@@ -97,6 +120,14 @@ function parseLogbookToStructure(text) {
         weeks: []
       };
       currentSession.exercises.push(currentExercise);
+    } else if (currentExercise && isSkip) {
+      const commentIdx = line.indexOf('--');
+      const comment = commentIdx === -1 ? '' : line.slice(commentIdx).trim();
+      currentExercise.weeks.push({
+        skipped: true,
+        sets: [],
+        ...(comment ? { comment } : {}),
+      });
     } else if (currentExercise && isSet) {
       const { sets: parsedSets, comment } = parseSetLineToSets(line);
       currentExercise.weeks.push({
@@ -126,6 +157,9 @@ function serializeStructureToText(sessions, overrides = []) {
       if (ex.tempo) header += ` | ${ex.tempo}`;
       if (ex.note) header += ` | ${ex.note}`;
       const weeksStr = ex.weeks.map(wk => {
+        if (wk.skipped) {
+          return wk.comment ? `skip ${wk.comment}` : 'skip';
+        }
         const setsPart = wk.sets.map(s => (s || '').trim()).filter(Boolean).join(', ');
         if (!setsPart) return '';
         return wk.comment ? `${setsPart} ${wk.comment}` : setsPart;
@@ -264,15 +298,21 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
   sIdx,
   eIdx,
   muscle,
+  sessionDates,
   updateExercise,
   insertExerciseAtIndex,
   deleteExercise,
   addWeek,
+  addSkippedWeek,
   deleteWeek,
   addSetToWeek,
   deleteSetFromWeek,
   updateSetLoadRepsRpe,
 }) {
+  const weekNumbers = useMemo(
+    () => getExerciseWeekNumbers(ex.weeks, sessionDates),
+    [ex.weeks, sessionDates]
+  );
   const [angleDraftState, setAngleDraftState] = useState(null);
   const smAngle = useMemo(() => parseSmBenchAngle(ex.name), [ex.name]);
   const angleDraft = (angleDraftState && angleDraftState.forAngle === smAngle)
@@ -512,46 +552,66 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  borderBottom: '1px solid rgba(255,255,255,0.06)',
-                  paddingBottom: '6px',
+                  borderBottom: wk.skipped ? 'none' : '1px solid rgba(255,255,255,0.06)',
+                  paddingBottom: wk.skipped ? '0px' : '6px',
                 }}
               >
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.04em',
-                    color: 'var(--accent-secondary)',
-                  }}
-                >
-                  m{wIdx + 1}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => addSetToWeek(sIdx, eIdx, wIdx)}
-                    title="Add Set"
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span
                     style={{
-                      height: '22px',
-                      padding: '0 8px',
-                      borderRadius: 'var(--button-radius)',
-                      background: 'var(--bg-secondary)',
-                      border: '1px solid var(--border-color)',
-                      color: 'var(--text-primary)',
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '0.65rem',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      color: 'var(--accent-secondary)',
+                      flexShrink: 0,
                     }}
                   >
-                    <Plus size={11} /> Set
-                  </button>
+                    m{weekNumbers[wIdx] ?? (wIdx + 1)}
+                  </span>
+                  {wk.skipped && (
+                    <span
+                      style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        fontStyle: 'italic',
+                        color: 'var(--text-muted)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Skipped{wk.comment ? ` ${wk.comment}` : ''}
+                    </span>
+                  )}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {!wk.skipped && (
+                    <button
+                      type="button"
+                      onClick={() => addSetToWeek(sIdx, eIdx, wIdx)}
+                      title="Add Set"
+                      style={{
+                        height: '22px',
+                        padding: '0 8px',
+                        borderRadius: 'var(--button-radius)',
+                        background: 'var(--bg-secondary)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-primary)',
+                        fontFamily: 'var(--font-sans)',
+                        fontSize: '0.65rem',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        appearance: 'none',
+                        WebkitAppearance: 'none',
+                      }}
+                    >
+                      <Plus size={11} /> Set
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => deleteWeek(sIdx, eIdx, wIdx)}
@@ -564,7 +624,7 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
               </div>
 
               {/* Set Rows */}
-              {wk.sets.map((stVal, stIdx) => {
+              {!wk.skipped && wk.sets.map((stVal, stIdx) => {
                 const { loadVal, repsVal, rpeVal } = parseSetDisplayValues(stVal);
 
                 return (
@@ -639,33 +699,59 @@ const EasyExerciseCard = memo(function EasyExerciseCard({
         </div>
       )}
 
-      {/* Exercise Footer: + Add Microcycle */}
-      <button
-        type="button"
-        onClick={() => addWeek(sIdx, eIdx)}
-        title="Add Microcycle"
-        style={{
-          height: '28px',
-          borderRadius: 'var(--button-radius)',
-          background: 'var(--bg-primary)',
-          border: '1px solid var(--border-color)',
-          color: 'var(--text-secondary)',
-          fontFamily: 'var(--font-sans)',
-          fontSize: '0.72rem',
-          fontWeight: 600,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '4px',
-          alignSelf: 'flex-start',
-          padding: '0 10px',
-          cursor: 'pointer',
-          appearance: 'none',
-          WebkitAppearance: 'none',
-        }}
-      >
-        <Plus size={13} /> Add Microcycle
-      </button>
+      {/* Exercise Footer: + Add Microcycle / + Skip */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => addWeek(sIdx, eIdx)}
+          title="Add Microcycle"
+          style={{
+            height: '28px',
+            borderRadius: 'var(--button-radius)',
+            background: 'var(--bg-primary)',
+            border: '1px solid var(--border-color)',
+            color: 'var(--text-secondary)',
+            fontFamily: 'var(--font-sans)',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            padding: '0 10px',
+            cursor: 'pointer',
+            appearance: 'none',
+            WebkitAppearance: 'none',
+          }}
+        >
+          <Plus size={13} /> Add Microcycle
+        </button>
+        <button
+          type="button"
+          onClick={() => addSkippedWeek(sIdx, eIdx)}
+          title="Add Skipped Microcycle"
+          style={{
+            height: '28px',
+            borderRadius: 'var(--button-radius)',
+            background: 'var(--bg-primary)',
+            border: '1px solid var(--border-color)',
+            color: 'var(--text-muted)',
+            fontFamily: 'var(--font-sans)',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            padding: '0 10px',
+            cursor: 'pointer',
+            appearance: 'none',
+            WebkitAppearance: 'none',
+          }}
+        >
+          <Minus size={12} /> Skip
+        </button>
+      </div>
     </div>
   );
 });
@@ -678,6 +764,7 @@ const EasySessionGroup = memo(function EasySessionGroup({
   muscleMap,
   updateSessionTitle,
   addSessionDate,
+  addSessionSkip,
   updateSessionDate,
   deleteSessionDate,
   deleteSession,
@@ -686,6 +773,7 @@ const EasySessionGroup = memo(function EasySessionGroup({
   updateExercise,
   deleteExercise,
   addWeek,
+  addSkippedWeek,
   deleteWeek,
   addSetToWeek,
   deleteSetFromWeek,
@@ -805,11 +893,29 @@ const EasySessionGroup = memo(function EasySessionGroup({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
             <span style={{ ...metaLabelStyle, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <Calendar size={11} /> Dates (DD-MM-YYYY)
+              <Calendar size={11} /> Dates (DD-MM-YYYY or skip)
             </span>
-            <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-              {sess.dates.length} {sess.dates.length === 1 ? 'cycle' : 'cycles'}
-            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => addSessionSkip(sIdx)}
+                title="Mark a skipped microcycle for this entire session"
+                style={{
+                  ...sessionPillBtnStyle,
+                  height: '22px',
+                  padding: '0 8px',
+                  fontSize: '0.64rem',
+                  color: 'var(--text-muted)',
+                  background: 'var(--bg-primary)',
+                  boxShadow: 'none',
+                }}
+              >
+                + Skip
+              </button>
+              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                {sess.dates.length} {sess.dates.length === 1 ? 'cycle' : 'cycles'}
+              </span>
+            </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {sess.dates.map((dateVal, dIdx) => (
@@ -866,10 +972,12 @@ const EasySessionGroup = memo(function EasySessionGroup({
             sIdx={sIdx}
             eIdx={eIdx}
             muscle={muscle}
+            sessionDates={sess.dates}
             updateExercise={updateExercise}
             insertExerciseAtIndex={insertExerciseAtIndex}
             deleteExercise={deleteExercise}
             addWeek={addWeek}
+            addSkippedWeek={addSkippedWeek}
             deleteWeek={deleteWeek}
             addSetToWeek={addSetToWeek}
             deleteSetFromWeek={deleteSetFromWeek}
@@ -1031,6 +1139,12 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
     ));
   }, [commitSessions]);
 
+  const addSessionSkip = useCallback((sIdx) => {
+    commitSessions(prev => prev.map((s, idx) =>
+      idx === sIdx ? { ...s, dates: [...(s.dates || []), 'skip'] } : s
+    ));
+  }, [commitSessions]);
+
   const updateSessionDate = useCallback((sIdx, dIdx, newVal) => {
     commitSessions(prev => prev.map((s, idx) => {
       if (idx !== sIdx) return s;
@@ -1095,8 +1209,30 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
       if (idx === sIdx) {
         const updatedExs = s.exercises.map((ex, exIdx) => {
           if (exIdx === eIdx) {
-            const lastWeekSets = ex.weeks.length > 0 ? [...ex.weeks[ex.weeks.length - 1].sets] : ['35.. 5'];
+            let lastNonSkipped = null;
+            for (let i = ex.weeks.length - 1; i >= 0; i--) {
+              if (!ex.weeks[i].skipped && ex.weeks[i].sets.length > 0) {
+                lastNonSkipped = ex.weeks[i];
+                break;
+              }
+            }
+            const lastWeekSets = lastNonSkipped ? [...lastNonSkipped.sets] : ['35.. 5'];
             return { ...ex, weeks: [...ex.weeks, { sets: lastWeekSets }] };
+          }
+          return ex;
+        });
+        return { ...s, exercises: updatedExs };
+      }
+      return s;
+    }));
+  }, [commitSessions]);
+
+  const addSkippedWeek = useCallback((sIdx, eIdx) => {
+    commitSessions(prev => prev.map((s, idx) => {
+      if (idx === sIdx) {
+        const updatedExs = s.exercises.map((ex, exIdx) => {
+          if (exIdx === eIdx) {
+            return { ...ex, weeks: [...ex.weeks, { skipped: true, sets: [] }] };
           }
           return ex;
         });
@@ -1298,6 +1434,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
           muscleMap={muscleMap}
           updateSessionTitle={updateSessionTitle}
           addSessionDate={addSessionDate}
+          addSessionSkip={addSessionSkip}
           updateSessionDate={updateSessionDate}
           deleteSessionDate={deleteSessionDate}
           deleteSession={deleteSession}
@@ -1306,6 +1443,7 @@ const EasyEditor = memo(function EasyEditor({ logbookText, onChange, exercisesDb
           updateExercise={updateExercise}
           deleteExercise={deleteExercise}
           addWeek={addWeek}
+          addSkippedWeek={addSkippedWeek}
           deleteWeek={deleteWeek}
           addSetToWeek={addSetToWeek}
           deleteSetFromWeek={deleteSetFromWeek}

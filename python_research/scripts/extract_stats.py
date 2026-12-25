@@ -103,7 +103,9 @@ def extract_inline_comments(raw_log: str) -> list[tuple[int, str, str]]:
     session = 0
     current_ex = ""
     week_counter = 0
+    date_counter = 0
     in_dates = False
+    session_skip_weeks: dict[int, set[int]] = defaultdict(set)
     for raw_line in raw_log.splitlines():
         line = raw_line.strip()
         if not line:
@@ -113,28 +115,76 @@ def extract_inline_comments(raw_log: str) -> list[tuple[int, str, str]]:
             session = int(m.group()) if m else session + 1
             current_ex = ""
             in_dates = False
+            date_counter = 0
             continue
         if re.match(r"^dates:\s*$", line, re.IGNORECASE):
             in_dates = True
+            date_counter = 0
             continue
+        code_part = line.split("--", 1)[0].strip()
+        is_skip = bool(re.match(r"^skip$", code_part, re.IGNORECASE))
+        is_date = (
+            code_part == "-"
+            or bool(re.match(r"^\d{2}[-/]\d{2}[-/]\d{4}$", code_part))
+            or bool(re.match(r"^\d{4}[-/]\d{2}[-/]\d{2}$", code_part))
+        )
         if in_dates:
-            if line == "-" or re.match(r"^\d{2}[-/]\d{2}[-/]\d{4}$", line) or re.match(r"^\d{4}[-/]\d{2}[-/]\d{2}$", line):
+            if is_date or is_skip:
+                date_counter += 1
+                if is_skip:
+                    session_skip_weeks[session].add(date_counter)
+                if "--" in line:
+                    note = line.split("--", 1)[1].strip()
+                    if note:
+                        tag = "skip" if is_skip else "Dates"
+                        comments.append((session, f"{tag} (W{date_counter})", note))
                 continue
             in_dates = False
-        if "|" in line.split("--", 1)[0]:
+        if "|" in code_part:
             current_ex = line.split("|", 1)[0].strip()
             week_counter = 0
             if "--" in line:
                 note = line.split("--", 1)[1].strip()
                 if note:
                     comments.append((session, f"{current_ex} (header)", note))
-        elif current_ex and (".." in line.split("--", 1)[0] or re.match(r"^[\d.,()+/@\s]+$", line.split("--", 1)[0].strip())):
+        elif current_ex and is_skip:
             week_counter += 1
+            if "--" in line:
+                note = line.split("--", 1)[1].strip()
+                if note:
+                    comments.append((session, f"{current_ex} (W{week_counter}, skip)", note))
+        elif current_ex and (".." in code_part or re.match(r"^[\d.,()+/@\s]+$", code_part)):
+            week_counter += 1
+            while week_counter in session_skip_weeks[session]:
+                week_counter += 1
             if "--" in line:
                 note = line.split("--", 1)[1].strip()
                 if note:
                     comments.append((session, f"{current_ex} (W{week_counter})", note))
     return comments
+
+
+def get_skipped_sessions_by_week(
+    workout_data: list[Any],
+    target_session: int | None,
+) -> dict[int, list[int]]:
+    """Return mapping of week_num -> sorted session numbers fully skipped in that microcycle."""
+    skipped_candidates: dict[int, set[int]] = defaultdict(set)
+    performed_sessions: dict[int, set[int]] = defaultdict(set)
+    for w_ex in workout_data:
+        if target_session is not None and w_ex.session != target_session:
+            continue
+        for wk in w_ex.weeks:
+            if getattr(wk, "skipped", False):
+                skipped_candidates[wk.week_num].add(w_ex.session)
+            elif wk.sets:
+                performed_sessions[wk.week_num].add(w_ex.session)
+    out: dict[int, list[int]] = {}
+    for wk_num in sorted(skipped_candidates):
+        fully_skipped = sorted(skipped_candidates[wk_num] - performed_sessions.get(wk_num, set()))
+        if fully_skipped:
+            out[wk_num] = fully_skipped
+    return out
 
 
 def get_sessions_and_weeks(
@@ -151,7 +201,7 @@ def get_sessions_and_weeks(
         if target_session is not None and w_ex.session != target_session:
             continue
         for wk in w_ex.weeks:
-            if not wk.sets:
+            if getattr(wk, "skipped", False) or not wk.sets:
                 continue
             sessions_set.add(w_ex.session)
             all_weeks_set.add(wk.week_num)
@@ -208,7 +258,7 @@ def compute_weekly_buckets(
         if target_session is not None and w_ex.session != target_session:
             continue
         for wk in w_ex.weeks:
-            if wk.date:
+            if wk.date and not getattr(wk, "skipped", False):
                 week_dates[wk.week_num].append(wk.date)
 
     rows: list[dict[str, Any]] = []
@@ -496,7 +546,7 @@ def compute_session_breakdown(
         for sub_m in ex.muscles_distr:
             s_entry["macros"].add(muscles_map.get(sub_m, "Other"))
         for wk in w_ex.weeks:
-            if wk.week_num not in allowed_weeks or not wk.sets:
+            if wk.week_num not in allowed_weeks or getattr(wk, "skipped", False) or not wk.sets:
                 continue
             s_entry["weeks_present"].add(wk.week_num)
             if wk.date:
@@ -557,7 +607,9 @@ def compute_exercise_details(
         if target_sub and target_sub not in ex.muscles_distr:
             continue
 
-        weeks_in_scope = [wk for wk in w_ex.weeks if wk.week_num in allowed_weeks and wk.sets]
+        weeks_in_scope = [
+            wk for wk in w_ex.weeks if wk.week_num in allowed_weeks and not getattr(wk, "skipped", False) and wk.sets
+        ]
         if not weeks_in_scope:
             continue
 
@@ -683,6 +735,7 @@ def analyze_single_program(
     all_dates = sorted({wk.date for w_ex in parsed for wk in w_ex.weeks if wk.date})
     today_iso = datetime.datetime.now(tz=datetime.UTC).astimezone().date().isoformat()
     future_dates = sorted({d for d in all_dates if d > today_iso})
+    skipped_sessions = get_skipped_sessions_by_week(parsed, target_session)
 
     return {
         "program": program_file.stem,
@@ -690,6 +743,7 @@ def analyze_single_program(
         "sessions": sessions,
         "all_weeks": all_weeks,
         "active_weeks": active_weeks,
+        "skipped_sessions": {f"m{wk}": sess_list for wk, sess_list in skipped_sessions.items()},
         "fell_back_to_partial": fell_back_to_partial,
         "date_from": all_dates[0] if all_dates else None,
         "date_to": all_dates[-1] if all_dates else None,
@@ -1006,6 +1060,12 @@ def render_program_md(res: dict[str, Any]) -> str:
     ]
     lines.append(f"## Program `{res['program']}` | {len(res['sessions'])} sessions | {wk_span} | {date_span}")
     lines.append(f"- Filters: `{', '.join(filter_tags)}` | Partial-week fallback: `{res['fell_back_to_partial']}`")
+    if res.get("skipped_sessions"):
+        skip_parts = [
+            f"{wk} ({', '.join(f'#{s}' for s in sess_list)})"
+            for wk, sess_list in res["skipped_sessions"].items()
+        ]
+        lines.append(f"- Skipped sessions: {', '.join(skip_parts)}")
     if res.get("has_future_dates"):
         f_dates = ", ".join(res["future_dates"])
         lines.append(
