@@ -137,6 +137,10 @@ HARD_MAP = {
     "pec dec": "Pec Deck",
     "butterfly": "Pec Deck",
     "pectoral": "Pec Deck",
+    "flex chest press": "Flex Chest Press",
+    "convergent chest press": "Flex Chest Press",
+    "chest press convergente": "Flex Chest Press",
+    "diamond chest press": "Flex Chest Press",
     "chest press": "Chest Press",
     # --- BACK ---
     "lat machine": "Lat Machine",

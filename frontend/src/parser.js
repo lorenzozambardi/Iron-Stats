@@ -353,6 +353,8 @@ const HARD_MAP = {
   "croci incl": "Incl Cable Flies", "croci cavo incl": "Incl Cable Flies",
   "croci panca incl": "Incl Cable Flies", "croci cavi": "Low Cable Flies",
   "pec dec": "Pec Deck", "butterfly": "Pec Deck", "pectoral": "Pec Deck",
+  "flex chest press": "Flex Chest Press", "convergent chest press": "Flex Chest Press",
+  "chest press convergente": "Flex Chest Press", "diamond chest press": "Flex Chest Press",
   "chest press": "Chest Press",
 
   // --- BACK ---
