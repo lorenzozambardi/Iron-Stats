@@ -13,7 +13,7 @@ export const isSetLine = (str) => {
   if (!noOld || !/\d/.test(noOld)) return false;
   if (/(?:^|\s)-?[\d.]+(?:\/-?[\d.]+)*\s*\.\./.test(noOld)) return true;
   if (/^-?[\d.]+\s*,\s*\d{2,4}[/-]\d{2}[/-]\d{2,4}$/.test(noOld)) return true;
-  return /^[\d().+/@,\s]+$/.test(noOld);
+  return /^[\d().+/@,\sLR]+$/i.test(noOld);
 };
 
 const foldRangesCache = new WeakMap();

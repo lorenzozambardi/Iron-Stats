@@ -75,6 +75,11 @@ If the acronym `bw` (bodyweight) is present in the exercise notes, the "Load" in
 - **Entire session skipped**: place `skip` (optionally `skip -- reason`) on its microcycle line inside the session's `Dates:` block. You do not need to repeat `skip` under each exercise — subsequent logged lines automatically align to the next microcycle, carry-forward (`85..`) and `eq` reference the last performed week, and Dashboard/CLI analytics exclude the skipped session rather than plotting a fake drop to zero.
 - **Single exercise skipped**: write `skip` (optionally `skip -- reason`) as that exercise's weekly line to preserve alignment with the rest of the session while excluding the missing week from e1RM and progression trends.
 
+### 7. Unilateral Exercises (`| U`) and Asymmetric Sets (`L` / `R`)
+- Add a standalone `| U` flag to any exercise header to mark it as unilateral (`Leg Extension | 2' | 1-0-2-1 | U | partire dalla SX`). Natively unilateral DB exercises (`LRC`, `Bayesian Curl SA`, `High Cable Rear Delt SA`, `SA Pulley`, `SA Machine Pulldown`, forearm/armwrestling cable lifts, etc.) are automatically flagged (`is_unilateral: true`) without double-counting if `| U` is also written.
+- **Metric scaling (symmetric unilateral set = both limbs)**: `Sets`, `Reps`, `Eff. Reps`, `e1RM`, and `Local Fatigue` stay `1.0x` (per-limb stimulus); `Tonnage` and `TUT` scale `2.0x` (total work across both limbs); `Systemic Fatigue (CNS)` scales `1.25x`.
+- **Single-limb asymmetric sets (`L` / `R` suffix)**: append `L` or `R` to any set token performed on one limb only (e.g. `30.. 11+3, 9+3L` = 2 sets Left, 1 set Right → `1.5` average sets, `L:2.0 / R:1.0`, `1.0x` work and `0.625x` systemic fatigue on the single-limb set, preserving exact conservation `10L, 10R == 10`).
+
 ## A Complete Example
 
 ```markdown

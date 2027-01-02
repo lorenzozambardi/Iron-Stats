@@ -198,6 +198,9 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                             {ex.exercise_obj.angle ?? ex.exercise_obj.default_angle ?? 0}°
                           </span>
                         )}
+                        {ex.is_unilateral && (
+                          <span className="badge">Unilateral</span>
+                        )}
                         <span className="badge">{formatRestTime(ex.rest_seconds)} rest</span>
                         {ex.concentric !== undefined && (
                           <span className="badge tempo">
@@ -315,6 +318,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                                             <span className="preview-set-reps">×{s.base_reps + s.assisted_reps}</span>
                                             {s.partial_reps > 0 && <span className="preview-set-partial">+{s.partial_reps}p</span>}
                                             {s.assisted_reps > 0 && <span className="preview-set-assisted">({s.assisted_reps}a)</span>}
+                                            {s.side && <span className="preview-set-partial">{s.side}</span>}
                                             {s.rpe !== undefined && s.rpe !== null && <span className="preview-set-rpe" style={{ marginLeft: '2px' }}>@{s.rpe}</span>}
                                           </span>
                                         </React.Fragment>
@@ -331,6 +335,7 @@ function LogbookPreview({ workoutData, activeExerciseStartLine, activeWeekLineIn
                                       <span className="preview-set-reps">× {s.base_reps + s.assisted_reps}</span>
                                       {s.partial_reps > 0 && <span className="preview-set-partial">+{s.partial_reps}p</span>}
                                       {s.assisted_reps > 0 && <span className="preview-set-assisted">({s.assisted_reps}a)</span>}
+                                      {s.side && <span className="preview-set-partial">{s.side}</span>}
                                     </span>
                                     {s.rpe !== undefined && s.rpe !== null && <span className="preview-set-rpe">@{s.rpe}</span>}
                                   </div>

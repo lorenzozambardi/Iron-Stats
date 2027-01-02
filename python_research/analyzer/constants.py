@@ -18,6 +18,7 @@ FATIGUE_REST_TAU = 60.0
 FATIGUE_SET_ACC = 0.06
 FATIGUE_STRETCH_WEIGHT = 0.40
 FATIGUE_ISO_BONUS = 0.10
+UNILATERAL_SYS_FATIGUE_MULT = 1.25
 
 MUSCLES = {
     # --- Chest ---
@@ -184,6 +185,12 @@ HARD_MAP = {
     "spinte macch": "Machine Shoulder Press",
     "extra": "Shoulder Extra-Rotations",
     "extra rotazioni": "Shoulder Extra-Rotations",
+    "high cable rear delt sa": "High Cable Rear Delt SA",
+    "cable rear delt sa": "High Cable Rear Delt SA",
+    "rear delt cavo alto": "High Cable Rear Delt SA",
+    "rear delt cavo": "High Cable Rear Delt SA",
+    "sa cable rear delt": "High Cable Rear Delt SA",
+    "rear delt fly cavo": "High Cable Rear Delt SA",
     # --- LEGS ---
     "squat": "Barbell Squat",
     "back squat": "Barbell Squat",
@@ -227,6 +234,9 @@ HARD_MAP = {
     "preacher": "Preacher Curl",
     "scott": "Preacher Curl",
     "panca scott": "Preacher Curl",
+    "bayesian curl sa": "Bayesian Curl SA",
+    "bayesian curl": "Bayesian Curl SA",
+    "bayesian": "Bayesian Curl SA",
     "biceps curl db reverse scott bench": "Reverse Scott DB Curl",
     "reverse scott db curl": "Reverse Scott DB Curl",
     "spider curl db": "Reverse Scott DB Curl",

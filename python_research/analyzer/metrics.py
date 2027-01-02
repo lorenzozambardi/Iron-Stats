@@ -22,8 +22,26 @@ from .constants import (
     FATIGUE_TUT_EXP,
     FATIGUE_TUT_REF,
     MUSCLES,
+    UNILATERAL_SYS_FATIGUE_MULT,
 )
 from .models import WorkoutExercise
+
+
+def get_set_multipliers(is_unilateral: bool, side: str | None) -> tuple[float, float, float]:
+    """Return ``(stim_mult, work_mult, sys_mult)`` for a single logged set.
+
+    - Bilateral (not unilateral, ``side is None``): ``(1.0, 1.0, 1.0)``
+    - Unilateral symmetric (``is_unilateral=True``, ``side is None``):
+      ``(1.0, 2.0, 1.25)`` — 1 set of stimulus/local fatigue per limb, 2x total
+      work (tonnage & TUT) across both limbs, and 1.25x systemic CNS fatigue.
+    - Single-limb asymmetric set (``side in {'L', 'R'}``):
+      ``(0.5, 1.0, 0.625)`` — exact conservation law ``10L + 10R == 10 (U)``.
+    """
+    if side in ("L", "R"):
+        return 0.5, 1.0, UNILATERAL_SYS_FATIGUE_MULT * 0.5
+    if is_unilateral:
+        return 1.0, 2.0, UNILATERAL_SYS_FATIGUE_MULT
+    return 1.0, 1.0, 1.0
 
 
 def calculate_set_tuts(
@@ -290,20 +308,25 @@ def calculate_metrics(
             if w_data.skipped or not w_data.sets:
                 continue
 
-            n_sets = len(w_data.sets)
-            tot_reps_arr = np.array([s.total_reps for s in w_data.sets]) * distr_sum
-            eff_reps_arr = np.array([s.effective_reps for s in w_data.sets]) * distr_sum
-            actual_load_arr = np.array([(s.load * ex.load_multiplier) + ex.load_offset for s in w_data.sets])
-            
-            vol = float(np.sum(tot_reps_arr))
-            
+            is_unilat = bool(getattr(w_ex, "is_unilateral", False) or getattr(ex, "is_unilateral", False))
+            mults = [get_set_multipliers(is_unilat, getattr(s, "side", None)) for s in w_data.sets]
+            stim_arr = np.array([m[0] for m in mults], dtype=float)
+            work_arr = np.array([m[1] for m in mults], dtype=float)
+            sys_arr = np.array([m[2] for m in mults], dtype=float)
+
+            raw_tot_reps_arr = np.array([s.total_reps for s in w_data.sets], dtype=float)
+            raw_eff_reps_arr = np.array([s.effective_reps for s in w_data.sets], dtype=float)
+            actual_load_arr = np.array([(s.load * ex.load_multiplier) + ex.load_offset for s in w_data.sets], dtype=float)
+
+            vol = float(np.sum(raw_tot_reps_arr * stim_arr * distr_sum))
+
             if vol > 0:
-                ton = float(np.sum(actual_load_arr * tot_reps_arr))
-                eff_ton = float(np.sum(actual_load_arr * eff_reps_arr))
+                ton = float(np.sum(actual_load_arr * raw_tot_reps_arr * work_arr * distr_sum))
+                eff_ton = float(np.sum(actual_load_arr * raw_eff_reps_arr * work_arr * distr_sum))
                 weighted_ton = ton * ex.load_coeff
                 eff_weighted_ton = eff_ton * ex.load_coeff
-                eff_reps = float(np.sum(eff_reps_arr))
-                
+                eff_reps = float(np.sum(raw_eff_reps_arr * stim_arr * distr_sum))
+
                 ex_stretch = ex.stretch_fraction()
                 total_fat = 0.0
                 total_loc_fat = 0.0
@@ -333,18 +356,29 @@ def calculate_metrics(
                         )
                         set_sys = s.fatigue if s.fatigue > 0.0 else comp_sys
                         set_loc = s.local_fatigue if s.local_fatigue > 0.0 else comp_loc
-                    total_fat += set_sys
-                    total_loc_fat += set_loc
+                    total_fat += set_sys * float(sys_arr[set_idx])
+                    total_loc_fat += set_loc * float(stim_arr[set_idx])
                     prev_ds_id = s.dropset_id
                 total_fat *= distr_sum
                 total_loc_fat *= distr_sum
-                
+
                 total_tut = 0.0
                 effective_tut = 0.0
-                for s in w_data.sets:
+                left_sets = 0.0
+                right_sets = 0.0
+                for set_idx, s in enumerate(w_data.sets):
+                    w_mult = float(work_arr[set_idx])
+                    s_side = getattr(s, "side", None)
+                    if s_side == "L":
+                        left_sets += 1.0
+                    elif s_side == "R":
+                        right_sets += 1.0
+                    else:
+                        left_sets += 1.0
+                        right_sets += 1.0
                     if s.total_tut > 0.0:
-                        total_tut += s.total_tut
-                        effective_tut += s.effective_tut
+                        total_tut += s.total_tut * w_mult
+                        effective_tut += s.effective_tut * w_mult
                     elif (s.base_reps + s.assisted_reps + s.partial_reps) > 0:
                         tuts = (
                             s.tuts
@@ -360,12 +394,14 @@ def calculate_metrics(
                                 lengthening_pause=w_ex.lengthening_pause,
                             )
                         )
-                        total_tut += float(sum(tuts))
-                        effective_tut += compute_effective_tut(tuts, s.base_reps, s.rpe)
+                        total_tut += float(sum(tuts)) * w_mult
+                        effective_tut += compute_effective_tut(tuts, s.base_reps, s.rpe) * w_mult
                 total_tut *= distr_sum
                 effective_tut *= distr_sum
-                sets_count = n_sets * distr_sum
-                
+                sets_count = float(np.sum(stim_arr)) * distr_sum
+                left_sets *= distr_sum
+                right_sets *= distr_sum
+
                 results.append(
                     {
                         "Session": w_ex.session,
@@ -382,6 +418,8 @@ def calculate_metrics(
                         "TUT": total_tut,
                         "Eff TUT": effective_tut,
                         "Sets": sets_count,
+                        "Left Sets": left_sets,
+                        "Right Sets": right_sets,
                         "session": w_ex.session,
                         "name": ex.name,
                         "week": w_data.week_num,
@@ -396,6 +434,8 @@ def calculate_metrics(
                         "totalTut": total_tut,
                         "effectiveTut": effective_tut,
                         "sets": sets_count,
+                        "leftSets": left_sets,
+                        "rightSets": right_sets,
                     }
                 )
     return results

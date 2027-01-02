@@ -26,6 +26,23 @@ export const FATIGUE_REST_TAU = 60.0;
 export const FATIGUE_SET_ACC = 0.06;
 export const FATIGUE_STRETCH_WEIGHT = 0.40;
 export const FATIGUE_ISO_BONUS = 0.10;
+export const UNILATERAL_SYS_FATIGUE_MULT = 1.25;
+
+/**
+ * Return `[stimMult, workMult, sysMult]` for a single logged set (parity with Python metrics.py).
+ * - Bilateral (not unilateral, no side): `[1, 1, 1]`
+ * - Unilateral symmetric (unilateral, no side): `[1, 2, 1.25]`
+ * - Single-limb asymmetric (`L` or `R`): `[0.5, 1, 0.625]` (exact conservation: `10L + 10R === 10 (U)`).
+ */
+export function getSetMultipliers(isUnilateral, side) {
+  if (side === 'L' || side === 'R') {
+    return [0.5, 1.0, UNILATERAL_SYS_FATIGUE_MULT * 0.5];
+  }
+  if (isUnilateral) {
+    return [1.0, 2.0, UNILATERAL_SYS_FATIGUE_MULT];
+  }
+  return [1.0, 1.0, 1.0];
+}
 
 export function isDatesHeader(line) {
   return typeof line === 'string' && /^dates:\s*$/i.test(line.trim());
@@ -242,6 +259,8 @@ export function getExercisesWithOverrides(logText, globalExercises) {
               if (Number.isFinite(parsedVal)) exObj.load_offset = parsedVal;
             } else if (key === 'is_isolation') {
               exObj.is_isolation = val.toLowerCase() === 'true' || val === '1';
+            } else if (key === 'is_unilateral') {
+              exObj.is_unilateral = val.toLowerCase() === 'true' || val === '1';
             } else if (key === 'muscles_distr') {
               try {
                 const parsedDistr = JSON.parse(val);
@@ -377,6 +396,9 @@ const HARD_MAP = {
   "shoulder press": "Machine Shoulder Press", "press macch": "Machine Shoulder Press",
   "spinte macch": "Machine Shoulder Press",
   "extra": "Shoulder Extra-Rotations", "extra rotazioni": "Shoulder Extra-Rotations",
+  "high cable rear delt sa": "High Cable Rear Delt SA", "cable rear delt sa": "High Cable Rear Delt SA",
+  "rear delt cavo alto": "High Cable Rear Delt SA", "rear delt cavo": "High Cable Rear Delt SA",
+  "sa cable rear delt": "High Cable Rear Delt SA", "rear delt fly cavo": "High Cable Rear Delt SA",
 
   // --- LEGS ---
   "squat": "Barbell Squat", "back squat": "Barbell Squat",
@@ -397,6 +419,7 @@ const HARD_MAP = {
   "curl 49": "49 Incl Curl", "curl incl 49": "49 Incl Curl", "curl panca inclinata 49": "49 Incl Curl",
   "hammer db": "DB Hammer", "hammer manubri": "DB Hammer", "bicipiti hammer": "DB Hammer",
   "preacher": "Preacher Curl", "scott": "Preacher Curl", "panca scott": "Preacher Curl",
+  "bayesian curl sa": "Bayesian Curl SA", "bayesian curl": "Bayesian Curl SA", "bayesian": "Bayesian Curl SA",
   "biceps curl db reverse scott bench": "Reverse Scott DB Curl",
   "reverse scott db curl": "Reverse Scott DB Curl",
   "spider curl db": "Reverse Scott DB Curl",
@@ -530,22 +553,25 @@ function parseRepToken(repStr, loads, dropsetId = null) {
     const rp = repParts[i]
       .trim()
       .replace(/\s*([+@])\s*/g, '$1')
-      .replace(/\s*\(\s*(\d+)\s*\)/g, '($1)');
+      .replace(/\s*\(\s*(\d+)\s*\)/g, '($1)')
+      .replace(/\s+([LR])$/i, '$1');
     if (!rp) continue;
     const load = i < loads.length ? loads[i] : loads[loads.length - 1];
     
-    // Regex matching e.g. 10(2)+3@8.5 or 9+2
+    // Regex matching e.g. 10(2)+3@8.5, 9+3L, 8@8R
     // Group 1: base reps
     // Group 2: assisted reps
     // Group 3: partial reps
     // Group 4: RPE
-    const match = rp.match(/^(\d+)(?:\((\d+)\))?(?:\+(\d+))?(?:@(\d+(?:\.\d+)?))?$/);
+    // Group 5: optional single-limb side ('L' | 'R')
+    const match = rp.match(/^(\d+)(?:\((\d+)\))?(?:\+(\d+))?(?:@(\d+(?:\.\d+)?))?([LR])?$/i);
     if (match) {
       let base = parseInt(match[1], 10);
       const rawAssisted = match[2] ? parseInt(match[2], 10) : 0;
       const assisted = Math.min(rawAssisted, base);
       const partial = match[3] ? parseInt(match[3], 10) : 0;
       const rpe = match[4] ? Math.min(10.0, Math.max(0.0, parseFloat(match[4]))) : 9.0;
+      const side = match[5] ? match[5].toUpperCase() : null;
       
       if (assisted > 0) {
         base = base - assisted;
@@ -564,11 +590,23 @@ function parseRepToken(repStr, loads, dropsetId = null) {
         rpe,
         effectiveReps,
         totalReps,
+        ...(side ? { side } : {}),
         ...(dropsetId ? { dropsetId } : {})
       });
     }
   }
   return setsOut;
+}
+
+export function parseUnilateralFromLine(line) {
+  if (typeof line !== 'string') return false;
+  const code = line.split('--')[0];
+  const parts = code.split('|');
+  if (parts.length < 2) return false;
+  for (let i = 1; i < parts.length; i++) {
+    if (/^U$/i.test(parts[i].trim())) return true;
+  }
+  return false;
 }
 
 function parseTempoFromComment(comment) {
@@ -1028,7 +1066,7 @@ export function parseLogbook(logText, exercises) {
       const lineNoOld = lineNoComment.replace(/(?:\b|(?<=^))old\s+/gi, '').trim();
       const isLogLine = !lineNoComment.includes('|') && !isDateLine(lineNoCommentTrim) && (
         /(?:^|\s)-?[\d.]+(?:\/-?[\d.]+)*\s*\.\./.test(lineNoOld) ||
-        (lineNoOld.length > 0 && /\d/.test(lineNoOld) && /^[\d().+/@,\s]+$/.test(lineNoOld))
+        (lineNoOld.length > 0 && /\d/.test(lineNoOld) && /^[\d().+/@,\sLR]+$/i.test(lineNoOld))
       );
 
       if (isLogLine) {
@@ -1189,6 +1227,7 @@ export function parseLogbook(logText, exercises) {
             shortening_pause: s_pause,
             eccentric: e,
             lengthening_pause: l,
+            is_unilateral: Boolean(matchedObj.is_unilateral) || parseUnilateralFromLine(line),
             weeks: [],
             startLine: i
           };
@@ -1257,6 +1296,7 @@ function accumulateWeekSetMetrics(wEx, wData, distrSum) {
   const ex = wEx.exercise_obj;
   const exStretch = computeExerciseStretchFraction(ex);
   const exRest = wEx.rest_seconds ?? 120;
+  const isUnilat = Boolean(wEx.is_unilateral || ex.is_unilateral);
   let vol = 0.0;
   let ton = 0.0;
   let effTon = 0.0;
@@ -1268,23 +1308,26 @@ function accumulateWeekSetMetrics(wEx, wData, distrSum) {
   let totalTut = 0.0;
   let effectiveTut = 0.0;
   let sets = 0.0;
+  let leftSets = 0.0;
+  let rightSets = 0.0;
   let prevDsId = null;
 
   for (let setIdx = 0; setIdx < wData.sets.length; setIdx++) {
     const s = wData.sets[setIdx];
+    const [stimMult, workMult, sysMult] = getSetMultipliers(isUnilat, s.side || null);
     const isDsCont = Boolean(s.dropsetId && s.dropsetId === prevDsId);
     const reps = s.totalReps !== undefined ? s.totalReps : (s.base_reps + s.assisted_reps * COEFF_ASSISTED + s.partial_reps * COEFF_PARTIAL);
     const clampedRpe = Math.min(10.0, Math.max(0.0, s.rpe ?? 9.0));
     const setEffReps = s.effectiveReps !== undefined
       ? s.effectiveReps
       : (Math.min(s.base_reps, Math.max(0, clampedRpe - 4.0)) + s.assisted_reps * COEFF_ASSISTED + s.partial_reps * COEFF_PARTIAL);
-    vol += reps * distrSum;
+    vol += reps * stimMult * distrSum;
 
     const actualLoad = (s.load * ex.load_multiplier) + ex.load_offset;
-    ton += actualLoad * reps * distrSum;
-    effTon += actualLoad * setEffReps * distrSum;
-    weightedTon += actualLoad * reps * distrSum * ex.load_coeff;
-    weightedEffTon += actualLoad * setEffReps * distrSum * ex.load_coeff;
+    ton += actualLoad * reps * workMult * distrSum;
+    effTon += actualLoad * setEffReps * workMult * distrSum;
+    weightedTon += actualLoad * reps * workMult * distrSum * ex.load_coeff;
+    weightedEffTon += actualLoad * setEffReps * workMult * distrSum * ex.load_coeff;
 
     let setFat = s.fatigue;
     let setLocFat = s.localFatigue;
@@ -1311,9 +1354,9 @@ function accumulateWeekSetMetrics(wEx, wData, distrSum) {
       if (setLocFat === undefined) setLocFat = comp.local;
     }
     prevDsId = s.dropsetId || null;
-    totalFat += setFat * distrSum;
-    totalLocFat += setLocFat * distrSum;
-    effRepsSum += setEffReps * distrSum;
+    totalFat += setFat * sysMult * distrSum;
+    totalLocFat += setLocFat * stimMult * distrSum;
+    effRepsSum += setEffReps * stimMult * distrSum;
 
     let setTotalTut = s.totalTut;
     let setEffTut = s.effectiveTut;
@@ -1331,9 +1374,11 @@ function accumulateWeekSetMetrics(wEx, wData, distrSum) {
       setTotalTut = tuts.reduce((sum, val) => sum + val, 0);
       setEffTut = computeEffectiveTut(tuts, s.base_reps, clampedRpe);
     }
-    totalTut += (setTotalTut || 0) * distrSum;
-    effectiveTut += (setEffTut || 0) * distrSum;
-    sets += 1.0 * distrSum;
+    totalTut += (setTotalTut || 0) * workMult * distrSum;
+    effectiveTut += (setEffTut || 0) * workMult * distrSum;
+    sets += stimMult * distrSum;
+    if (s.side !== 'R') leftSets += 1.0 * distrSum;
+    if (s.side !== 'L') rightSets += 1.0 * distrSum;
   }
 
   if (vol <= 0) return null;
@@ -1348,7 +1393,9 @@ function accumulateWeekSetMetrics(wEx, wData, distrSum) {
     effectiveReps: effRepsSum,
     totalTut,
     effectiveTut,
-    sets
+    sets,
+    leftSets,
+    rightSets
   };
 }
 

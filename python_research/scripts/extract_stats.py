@@ -153,7 +153,7 @@ def extract_inline_comments(raw_log: str) -> list[tuple[int, str, str]]:
                 note = line.split("--", 1)[1].strip()
                 if note:
                     comments.append((session, f"{current_ex} (W{week_counter}, skip)", note))
-        elif current_ex and (".." in code_part or re.match(r"^[\d.,()+/@\s]+$", code_part)):
+        elif current_ex and (".." in code_part or re.match(r"^[\d.,()+/@\sLR]+$", code_part, re.IGNORECASE)):
             week_counter += 1
             while week_counter in session_skip_weeks[session]:
                 week_counter += 1
@@ -333,6 +333,8 @@ def compute_muscle_distribution(
             if wk.week_num not in allowed_weeks:
                 continue
             for s in wk.sets:
+                s_side = getattr(s, "side", None)
+                stim_mult = 0.5 if s_side in ("L", "R") else 1.0
                 for sub_muscle, distr in ex.muscles_distr.items():
                     macro = muscles_map.get(sub_muscle, "Other")
                     if target_macro and macro != target_macro:
@@ -344,17 +346,25 @@ def compute_muscle_distribution(
                         continue
                     entry = macros.setdefault(
                         macro,
-                        {"effective": 0.0, "sets": 0.0, "volume": 0.0, "subs": {}},
+                        {"effective": 0.0, "sets": 0.0, "volume": 0.0, "left_sets": 0.0, "right_sets": 0.0, "subs": {}},
                     )
-                    entry["effective"] += s.effective_reps * mag
-                    entry["sets"] += 1.0 * mag
-                    entry["volume"] += s.total_reps * mag
+                    entry["effective"] += s.effective_reps * stim_mult * mag
+                    entry["sets"] += stim_mult * mag
+                    entry["volume"] += s.total_reps * stim_mult * mag
+                    if s_side != "R":
+                        entry["left_sets"] += mag
+                    if s_side != "L":
+                        entry["right_sets"] += mag
                     sub_entry = entry["subs"].setdefault(
-                        sub_muscle, {"effective": 0.0, "sets": 0.0, "volume": 0.0}
+                        sub_muscle, {"effective": 0.0, "sets": 0.0, "volume": 0.0, "left_sets": 0.0, "right_sets": 0.0}
                     )
-                    sub_entry["effective"] += s.effective_reps * mag
-                    sub_entry["sets"] += 1.0 * mag
-                    sub_entry["volume"] += s.total_reps * mag
+                    sub_entry["effective"] += s.effective_reps * stim_mult * mag
+                    sub_entry["sets"] += stim_mult * mag
+                    sub_entry["volume"] += s.total_reps * stim_mult * mag
+                    if s_side != "R":
+                        sub_entry["left_sets"] += mag
+                    if s_side != "L":
+                        sub_entry["right_sets"] += mag
 
     tot_eff = sum(v["effective"] for v in macros.values()) or 1.0
     tot_sets = sum(v["sets"] for v in macros.values()) or 1.0
@@ -366,6 +376,8 @@ def compute_muscle_distribution(
                 "name": sub_name,
                 "effective_reps": round1(sd["effective"]),
                 "sets": round1(sd["sets"]),
+                "left_sets": round1(sd["left_sets"]),
+                "right_sets": round1(sd["right_sets"]),
                 "volume": round1(sd["volume"]),
                 "eff_pct": round((sd["effective"] / tot_eff) * 100.0, 1),
                 "sets_pct": round((sd["sets"] / tot_sets) * 100.0, 1),
@@ -377,6 +389,8 @@ def compute_muscle_distribution(
                 "name": macro_name,
                 "effective_reps": round1(data["effective"]),
                 "sets": round1(data["sets"]),
+                "left_sets": round1(data["left_sets"]),
+                "right_sets": round1(data["right_sets"]),
                 "volume": round1(data["volume"]),
                 "eff_pct": round((data["effective"] / tot_eff) * 100.0, 1),
                 "sets_pct": round((data["sets"] / tot_sets) * 100.0, 1),
@@ -413,15 +427,16 @@ def compute_tension_profiles(
             if wk.week_num not in allowed_weeks:
                 continue
             for s in wk.sets:
+                stim_mult = 0.5 if getattr(s, "side", None) in ("L", "R") else 1.0
                 if muscle_metric == "effective":
                     eff_base = min(float(s.base_reps), max(0.0, float(s.rpe) - 4.0))
-                    sum_base += eff_base + s.assisted_reps * coeff_assisted
-                    sum_partial += float(s.partial_reps)
+                    sum_base += (eff_base + s.assisted_reps * coeff_assisted) * stim_mult
+                    sum_partial += float(s.partial_reps) * stim_mult
                 elif muscle_metric == "volume":
-                    sum_base += float(s.base_reps) + s.assisted_reps * coeff_assisted
-                    sum_partial += float(s.partial_reps)
+                    sum_base += (float(s.base_reps) + s.assisted_reps * coeff_assisted) * stim_mult
+                    sum_partial += float(s.partial_reps) * stim_mult
                 else:
-                    sum_base += 1.0
+                    sum_base += stim_mult
 
         if sum_base == 0.0 and sum_partial == 0.0:
             continue
@@ -493,6 +508,8 @@ def format_set_compact(s: Any) -> str:
         reps_s += f"+{s.partial_reps}"
     if abs(s.rpe - 9.0) > 1e-6:
         reps_s += f"@{s.rpe:g}"
+    if getattr(s, "side", None) in ("L", "R"):
+        reps_s += s.side
     return f"{load_s}x{reps_s}"
 
 
@@ -619,11 +636,21 @@ def compute_exercise_details(
         e1rm_last = estimate_top_e1rm(last_wk.sets, ex.load_multiplier, ex.load_offset)
         e1rm_delta = pct_delta(e1rm_last, e1rm_first) if len(weeks_in_scope) >= 2 else None
 
+        is_unilat = bool(getattr(w_ex, "is_unilateral", False) or getattr(ex, "is_unilateral", False))
+
+        def _wk_mults(s_item: Any, unilat: bool = is_unilat) -> tuple[float, float, float]:
+            s_side = getattr(s_item, "side", None)
+            if s_side in ("L", "R"):
+                return 0.5, 1.0, 0.625
+            if unilat:
+                return 1.0, 2.0, 1.25
+            return 1.0, 1.0, 1.0
+
         last_eff_ton = round1(
-            sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps for s in last_wk.sets)
+            sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps * _wk_mults(s)[1] for s in last_wk.sets)
         )
         first_eff_ton = round1(
-            sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps for s in first_wk.sets)
+            sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps * _wk_mults(s)[1] for s in first_wk.sets)
         )
         eff_ton_delta = pct_delta(last_eff_ton, first_eff_ton) if len(weeks_in_scope) >= 2 else None
 
@@ -648,6 +675,7 @@ def compute_exercise_details(
             "tempo": tempo,
             "notes": notes,
             "is_isolation": ex.is_isolation,
+            "is_unilateral": is_unilat,
             "fatigue_factor": ex.fatigue,
             "load_coeff": ex.load_coeff,
             "muscles": muscles_fmt,
@@ -667,12 +695,12 @@ def compute_exercise_details(
                     "week": wk.week_num,
                     "date": wk.date,
                     "sets": format_sets_list(wk.sets),
-                    "eff_reps": round1(sum(s.effective_reps for s in wk.sets)),
+                    "eff_reps": round1(sum(s.effective_reps * _wk_mults(s)[0] for s in wk.sets)),
                     "eff_tonnage": round1(
-                        sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps for s in wk.sets)
+                        sum(((s.load * ex.load_multiplier) + ex.load_offset) * s.effective_reps * _wk_mults(s)[1] for s in wk.sets)
                     ),
-                    "fatigue": round1(sum(s.fatigue for s in wk.sets)),
-                    "local_fatigue": round1(sum(getattr(s, "local_fatigue", 0.0) for s in wk.sets)),
+                    "fatigue": round1(sum(s.fatigue * _wk_mults(s)[2] for s in wk.sets)),
+                    "local_fatigue": round1(sum(getattr(s, "local_fatigue", 0.0) * _wk_mults(s)[0] for s in wk.sets)),
                 }
                 for wk in weeks_in_scope
             ]
@@ -1116,7 +1144,14 @@ def render_program_md(res: dict[str, Any]) -> str:
     lines.append("| Macro | Sets | Sets % | Eff. Reps | Eff % | Tot. Reps | Sub-muscles (Sets / Eff. Reps) |")
     lines.append("| :--- | ---: | ---: | ---: | ---: | ---: | :--- |")
     for m in res["muscle_distribution"]:
-        subs_s = "; ".join(f"{s['name']} ({s['sets']:.1f}s / {s['effective_reps']:.1f}er)" for s in m["sub_muscles"])
+        def _fmt_sub(s: dict[str, Any]) -> str:
+            asym = (
+                f", L:{s['left_sets']:.1f}/R:{s['right_sets']:.1f}"
+                if abs(s.get("left_sets", s["sets"]) - s.get("right_sets", s["sets"])) >= 0.05
+                else ""
+            )
+            return f"{s['name']} ({s['sets']:.1f}s / {s['effective_reps']:.1f}er{asym})"
+        subs_s = "; ".join(_fmt_sub(s) for s in m["sub_muscles"])
         lines.append(
             f"| {m['name']} | {m['sets']:.1f} | {m['sets_pct']:.1f}% | {m['effective_reps']:.1f} | "
             f"{m['eff_pct']:.1f}% | {m['volume']:.1f} | {subs_s} |"

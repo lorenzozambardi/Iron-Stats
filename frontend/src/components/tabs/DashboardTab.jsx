@@ -442,16 +442,16 @@ const computeMuscleDistribution = (dataSource, activeWeeksArr, targetMacro, targ
     for (let wi = 0; wi < wEx.weeks.length; wi++) {
       const wData = wEx.weeks[wi];
       if (hasWeekOverride ? wData.week_num !== targetWeekNum : !allowedWeeks.has(wData.week_num)) continue;
-      if (muscleMetric === 'sets') {
-        exMetricSum += wData.sets.length;
-      } else {
-        for (let si = 0; si < wData.sets.length; si++) {
-          const s = wData.sets[si];
-          if (muscleMetric === 'effective') {
-            exMetricSum += s.effectiveReps || 0;
-          } else if (muscleMetric === 'volume') {
-            exMetricSum += s.totalReps !== undefined ? s.totalReps : (s.base_reps + (s.assisted_reps || 0) * 0.5 + (s.partial_reps || 0) * 0.33);
-          }
+      for (let si = 0; si < wData.sets.length; si++) {
+        const s = wData.sets[si];
+        const stimMult = (s.side === 'L' || s.side === 'R') ? 0.5 : 1.0;
+        if (muscleMetric === 'sets') {
+          exMetricSum += stimMult;
+        } else if (muscleMetric === 'effective') {
+          exMetricSum += (s.effectiveReps || 0) * stimMult;
+        } else if (muscleMetric === 'volume') {
+          const repsVal = s.totalReps !== undefined ? s.totalReps : (s.base_reps + (s.assisted_reps || 0) * 0.5 + (s.partial_reps || 0) * 0.33);
+          exMetricSum += repsVal * stimMult;
         }
       }
     }
@@ -1120,16 +1120,17 @@ const DashboardTab = ({
         let partial = 0;
         for (let si = 0; si < wData.sets.length; si++) {
           const s = wData.sets[si];
+          const stimMult = (s.side === 'L' || s.side === 'R') ? 0.5 : 1.0;
           if (muscleMetric === 'effective') {
             const rpe = s.rpe !== undefined ? s.rpe : 9.0;
             const effBase = Math.min(s.base_reps || 0, Math.max(0, rpe - 4.0));
-            base += effBase + (s.assisted_reps || 0) * 0.5;
-            partial += s.partial_reps || 0;
+            base += (effBase + (s.assisted_reps || 0) * 0.5) * stimMult;
+            partial += (s.partial_reps || 0) * stimMult;
           } else if (muscleMetric === 'volume') {
-            base += (s.base_reps || 0) + (s.assisted_reps || 0) * 0.5;
-            partial += s.partial_reps || 0;
+            base += ((s.base_reps || 0) + (s.assisted_reps || 0) * 0.5) * stimMult;
+            partial += (s.partial_reps || 0) * stimMult;
           } else if (muscleMetric === 'sets') {
-            base += 1.0;
+            base += stimMult;
           }
         }
         if (base > 0 || partial > 0) {

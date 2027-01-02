@@ -483,4 +483,57 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     expect(rawMetrics.balance).toBeGreaterThanOrEqual(0);
     expect(rawMetrics.balance).toBeLessThanOrEqual(1);
   });
+
+  it('handles unilateral | U header flag, DB is_unilateral without double-counting, and asymmetric L/R sets', () => {
+    const logBi = "# 1\nLeg Extension | 2' | 1-0-2-1\n30.. 10\n";
+    const logUni = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10\n";
+    const logSplitLR = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10L, 10R\n";
+    const logAsym = "# 1\nLeg Extension | 2' | 1-0-2-1 | U | partire dalla SX\n30.. 10, 10L\n";
+    const logNative = "# 1\nBayesian Curl SA | 2' | 1-0-2-0\n20.. 10\n";
+    const logNativeDup = "# 1\nBayesian Curl SA | 2' | 1-0-2-0 | U\n20.. 10\n";
+
+    const mBi = calculateMetrics(parseLogbook(logBi, defaultExercises), null, 1, null, null)[0];
+    const mUni = calculateMetrics(parseLogbook(logUni, defaultExercises), null, 1, null, null)[0];
+    const mLR = calculateMetrics(parseLogbook(logSplitLR, defaultExercises), null, 1, null, null)[0];
+    const mAsym = calculateMetrics(parseLogbook(logAsym, defaultExercises), null, 1, null, null)[0];
+    const mNat = calculateMetrics(parseLogbook(logNative, defaultExercises), null, 1, null, null)[0];
+    const mNatDup = calculateMetrics(parseLogbook(logNativeDup, defaultExercises), null, 1, null, null)[0];
+
+    // Symmetric unilateral vs bilateral: 1x sets/reps/localFatigue, 2x tonnage/TUT, 1.25x systemic fatigue
+    expect(mUni.sets).toBeCloseTo(mBi.sets, 9);
+    expect(mUni.volume).toBeCloseTo(mBi.volume, 9);
+    expect(mUni.effectiveReps).toBeCloseTo(mBi.effectiveReps, 9);
+    expect(mUni.localFatigue).toBeCloseTo(mBi.localFatigue, 9);
+    expect(mUni.tonnage).toBeCloseTo(mBi.tonnage * 2.0, 9);
+    expect(mUni.effectiveTonnage).toBeCloseTo(mBi.effectiveTonnage * 2.0, 9);
+    expect(mUni.totalTut).toBeCloseTo(mBi.totalTut * 2.0, 9);
+    expect(mUni.effectiveTut).toBeCloseTo(mBi.effectiveTut * 2.0, 9);
+    expect(mUni.fatigue).toBeCloseTo(mBi.fatigue * 1.25, 9);
+
+    // Conservation on L+R split: sets, reps, tonnage, TUT match 1 symmetric unilateral set
+    expect(mLR.sets).toBeCloseTo(1.0, 9);
+    expect(mLR.leftSets).toBeCloseTo(1.0, 9);
+    expect(mLR.rightSets).toBeCloseTo(1.0, 9);
+    expect(mLR.tonnage).toBeCloseTo(mUni.tonnage, 9);
+    expect(mLR.totalTut).toBeCloseTo(mUni.totalTut, 9);
+
+    // Asymmetric 2 SX / 1 DX ("10, 10L"): 1.5 avg sets, L:2.0 / R:1.0, 3x single-limb work
+    expect(mAsym.sets).toBeCloseTo(1.5, 9);
+    expect(mAsym.leftSets).toBeCloseTo(2.0, 9);
+    expect(mAsym.rightSets).toBeCloseTo(1.0, 9);
+    expect(mAsym.tonnage).toBeCloseTo(mBi.tonnage * 3.0, 9);
+    expect(mAsym.totalTut).toBeCloseTo(mBi.totalTut * 3.0, 9);
+
+    // Native DB is_unilateral must NOT double-count when `| U` is also written
+    expect(mNat.tonnage).toBeCloseTo(mNatDup.tonnage, 9);
+    expect(mNat.fatigue).toBeCloseTo(mNatDup.fatigue, 9);
+    expect(mNat.totalTut).toBeCloseTo(mNatDup.totalTut, 9);
+
+    // Flex Chest Press load_multiplier=2, load_offset=16 & High Cable Rear Delt SA alias + DB
+    const fcp = defaultExercises.find((e) => e.name === 'Flex Chest Press');
+    expect(fcp.load_multiplier).toBe(2);
+    expect(fcp.load_offset).toBe(16);
+    expect(matchExercise('rear delt cavo alto', defaultExercises)?.name).toBe('High Cable Rear Delt SA');
+    expect(matchExercise('bayesian', defaultExercises)?.name).toBe('Bayesian Curl SA');
+  });
 });

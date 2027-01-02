@@ -267,6 +267,7 @@ class Exercise:
     load_multiplier: float = 1.0
     load_offset: float = 0.0
     is_isolation: bool = False
+    is_unilateral: bool = False
     angle_model: str | None = None
     angle: int | None = None
     default_angle: int = SM_BENCH_DEFAULT_ANGLE
@@ -393,6 +394,7 @@ if _raw_exercises_json is not None:
                 load_multiplier=float(_ex.get("load_multiplier", 1.0)),
                 load_offset=float(_ex.get("load_offset", 0.0)),
                 is_isolation=bool(_ex.get("is_isolation", False)),
+                is_unilateral=bool(_ex.get("is_unilateral", False)),
                 angle_model=_ex.get("angle_model"),
                 angle=int(_ex["angle"]) if _ex.get("angle") is not None else None,
                 default_angle=int(_ex.get("default_angle", SM_BENCH_DEFAULT_ANGLE)),
@@ -416,6 +418,7 @@ class SetData:
     local_fatigue: float = 0.0
     dropset_id: str | None = None
     tuts: list[float] = field(default_factory=list)
+    side: str | None = None
 
     def __post_init__(self) -> None:
         if not (math.isfinite(self.load) and math.isfinite(self.rpe)):
@@ -427,6 +430,11 @@ class SetData:
         if self.rpe < 0.0:
             raise ValueError(f"Negative RPE in SetData: {self.rpe}")
         self.rpe = min(self.rpe, 10.0)
+        if self.side is not None:
+            norm_side = self.side.strip().upper()
+            if norm_side not in ("L", "R"):
+                raise ValueError(f"Invalid side in SetData: {self.side!r}")
+            self.side = norm_side
 
     @property
     def effective_reps(self) -> float:
@@ -466,3 +474,4 @@ class WorkoutExercise:
     shortening_pause: float = 0.0
     eccentric: float = 2.0
     lengthening_pause: float = 0.0
+    is_unilateral: bool = False

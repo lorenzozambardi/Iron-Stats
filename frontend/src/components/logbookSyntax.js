@@ -45,7 +45,7 @@ const TEMPO_RE = /\b(\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*-\s
 const INLINE_COMMENT_RE = /\s(--.*)$/;
 const OLD_PREFIX_RE = /^old(?=\s)/i;
 const LOAD_NUMBER_RE = /-?\d+(?:\.\d+)?/g;
-const REP_PART_TOKEN_RE = /(\(\s*\d+\s*\))|(\+\s*\d+)|(@\s*\d+(?:\.\d+)?)|(\d+)/g;
+const REP_PART_TOKEN_RE = /(\(\s*\d+\s*\))|(\+\s*\d+)|(@\s*\d+(?:\.\d+)?)|([LR])|(\d+)/gi;
 
 const docClassificationCache = new WeakMap();
 
@@ -193,6 +193,7 @@ const tokenizeRepSpec = (tokens, text, from, to) => {
       if (m[1]) className = LOGBOOK_SYNTAX_CLASSES.setAssisted;
       else if (m[2]) className = LOGBOOK_SYNTAX_CLASSES.setPartial;
       else if (m[3]) className = LOGBOOK_SYNTAX_CLASSES.setRpe;
+      else if (m[4]) className = LOGBOOK_SYNTAX_CLASSES.exerciseTempo;
       tokens.push({
         from: drops[i].from + m.index,
         to: drops[i].from + m.index + m[0].length,

@@ -993,6 +993,59 @@ def test_skipped_microcycles_dates_comments_and_extract_stats_parity() -> None:
     assert (2, "Leg Curl (W3, skip)", "explicit duplicate skip") in comments
 
 
+def test_unilateral_flag_and_asymmetric_side_sets():
+    from analyzer.metrics import calculate_metrics
+    from analyzer.models import exercises_list
+    from analyzer.parser import analyze_workout_log, match_exercise
+
+    log_bi = "# 1\nLeg Extension | 2' | 1-0-2-1\n30.. 10\n"
+    log_uni = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10\n"
+    log_lr = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10L, 10R\n"
+    log_asym = "# 1\nLeg Extension | 2' | 1-0-2-1 | U | partire dalla SX\n30.. 10, 10L\n"
+    log_nat = "# 1\nBayesian Curl SA | 2' | 1-0-2-0\n20.. 10\n"
+    log_nat_dup = "# 1\nBayesian Curl SA | 2' | 1-0-2-0 | U\n20.. 10\n"
+
+    m_bi = calculate_metrics(analyze_workout_log(log_bi, exercises_list), target_week=1)[0]
+    m_uni = calculate_metrics(analyze_workout_log(log_uni, exercises_list), target_week=1)[0]
+    m_lr = calculate_metrics(analyze_workout_log(log_lr, exercises_list), target_week=1)[0]
+    m_asym = calculate_metrics(analyze_workout_log(log_asym, exercises_list), target_week=1)[0]
+    m_nat = calculate_metrics(analyze_workout_log(log_nat, exercises_list), target_week=1)[0]
+    m_nat_dup = calculate_metrics(analyze_workout_log(log_nat_dup, exercises_list), target_week=1)[0]
+
+    assert m_uni["sets"] == pytest.approx(m_bi["sets"], rel=1e-9)
+    assert m_uni["volume"] == pytest.approx(m_bi["volume"], rel=1e-9)
+    assert m_uni["effectiveReps"] == pytest.approx(m_bi["effectiveReps"], rel=1e-9)
+    assert m_uni["localFatigue"] == pytest.approx(m_bi["localFatigue"], rel=1e-9)
+    assert m_uni["tonnage"] == pytest.approx(m_bi["tonnage"] * 2.0, rel=1e-9)
+    assert m_uni["effectiveTonnage"] == pytest.approx(m_bi["effectiveTonnage"] * 2.0, rel=1e-9)
+    assert m_uni["totalTut"] == pytest.approx(m_bi["totalTut"] * 2.0, rel=1e-9)
+    assert m_uni["effectiveTut"] == pytest.approx(m_bi["effectiveTut"] * 2.0, rel=1e-9)
+    assert m_uni["fatigue"] == pytest.approx(m_bi["fatigue"] * 1.25, rel=1e-9)
+
+    assert m_lr["sets"] == pytest.approx(1.0, rel=1e-9)
+    assert m_lr["leftSets"] == pytest.approx(1.0, rel=1e-9)
+    assert m_lr["rightSets"] == pytest.approx(1.0, rel=1e-9)
+    assert m_lr["tonnage"] == pytest.approx(m_uni["tonnage"], rel=1e-9)
+    assert m_lr["totalTut"] == pytest.approx(m_uni["totalTut"], rel=1e-9)
+
+    assert m_asym["sets"] == pytest.approx(1.5, rel=1e-9)
+    assert m_asym["leftSets"] == pytest.approx(2.0, rel=1e-9)
+    assert m_asym["rightSets"] == pytest.approx(1.0, rel=1e-9)
+    assert m_asym["tonnage"] == pytest.approx(m_bi["tonnage"] * 3.0, rel=1e-9)
+    assert m_asym["totalTut"] == pytest.approx(m_bi["totalTut"] * 3.0, rel=1e-9)
+
+    assert m_nat["tonnage"] == pytest.approx(m_nat_dup["tonnage"], rel=1e-9)
+    assert m_nat["fatigue"] == pytest.approx(m_nat_dup["fatigue"], rel=1e-9)
+    assert m_nat["totalTut"] == pytest.approx(m_nat_dup["totalTut"], rel=1e-9)
+
+    fcp = next(e for e in exercises_list if e.name == "Flex Chest Press")
+    assert fcp.load_multiplier == 2.0
+    assert fcp.load_offset == 16.0
+    assert match_exercise("rear delt cavo alto", exercises_list).name == "High Cable Rear Delt SA"
+    assert match_exercise("bayesian", exercises_list).name == "Bayesian Curl SA"
+
+
+
 
 
 

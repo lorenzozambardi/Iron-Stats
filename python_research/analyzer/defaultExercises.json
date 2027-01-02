@@ -982,8 +982,8 @@
     },
     "fatigue": 6,
     "load_coeff": 0.56,
-    "load_multiplier": 1,
-    "load_offset": 0,
+    "load_multiplier": 2,
+    "load_offset": 16,
     "is_isolation": false
   },
   {
@@ -1165,7 +1165,7 @@
         "y2": 0.45,
         "x3": 0.86,
         "y3": 0,
-        "magnitude": 0.55
+        "magnitude": 0.48
       },
       "Glutes": {
         "x0": 0,
@@ -1176,7 +1176,18 @@
         "y2": 0.6,
         "x3": 1,
         "y3": 0.05,
-        "magnitude": 0.33
+        "magnitude": 0.28
+      },
+      "Adductors": {
+        "x0": 0,
+        "y0": 0.96,
+        "x1": 0.28,
+        "y1": 1,
+        "x2": 0.6,
+        "y2": 0.55,
+        "x3": 1,
+        "y3": 0.05,
+        "magnitude": 0.12
       },
       "Erectors": {
         "x0": 0,
@@ -2027,7 +2038,8 @@
     "load_coeff": 0.68,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": false
+    "is_isolation": false,
+    "is_unilateral": true
   },
   {
     "name": "T-Bar",
@@ -2277,7 +2289,8 @@
     "load_coeff": 0.75,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": false
+    "is_isolation": false,
+    "is_unilateral": true
   },
   {
     "name": "SA Machine Pulldown",
@@ -2342,7 +2355,8 @@
     "load_coeff": 0.7,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": false
+    "is_isolation": false,
+    "is_unilateral": true
   },
   {
     "name": "Chin-Ups",
@@ -2557,7 +2571,8 @@
     "load_coeff": 0.9,
     "load_multiplier": 0.5,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "Shoulder Extra-Rotations",
@@ -2571,14 +2586,92 @@
         "y2": 1,
         "x3": 1,
         "y3": 0.62,
-        "magnitude": 1
+        "magnitude": 0.85
+      },
+      "Posterior Deltoid": {
+        "x0": 0,
+        "y0": 0.55,
+        "x1": 0.34,
+        "y1": 0.96,
+        "x2": 0.68,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.68,
+        "magnitude": 0.15
       }
     },
     "fatigue": 2,
     "load_coeff": 1,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
+  },
+  {
+    "name": "High Cable Rear Delt SA",
+    "muscles_distr": {
+      "Posterior Deltoid": {
+        "x0": 0,
+        "y0": 0.78,
+        "x1": 0.3,
+        "y1": 1,
+        "x2": 0.66,
+        "y2": 0.88,
+        "x3": 1,
+        "y3": 0.5,
+        "magnitude": 0.62
+      },
+      "Lower Trapezius and Rhomboids": {
+        "x0": 0,
+        "y0": 0.42,
+        "x1": 0.36,
+        "y1": 0.82,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.8,
+        "magnitude": 0.14
+      },
+      "Rotator Cuff": {
+        "x0": 0,
+        "y0": 0.66,
+        "x1": 0.32,
+        "y1": 1,
+        "x2": 0.68,
+        "y2": 0.92,
+        "x3": 1,
+        "y3": 0.6,
+        "magnitude": 0.12
+      },
+      "Upper and Mid Trapezius": {
+        "x0": 0,
+        "y0": 0.4,
+        "x1": 0.36,
+        "y1": 0.8,
+        "x2": 0.7,
+        "y2": 1,
+        "x3": 1,
+        "y3": 0.78,
+        "magnitude": 0.08
+      },
+      "Lateral Deltoid": {
+        "x0": 0,
+        "y0": 0.5,
+        "x1": 0.34,
+        "y1": 0.9,
+        "x2": 0.68,
+        "y2": 0.94,
+        "x3": 1,
+        "y3": 0.58,
+        "magnitude": 0.04
+      }
+    },
+    "fatigue": 2.8,
+    "load_coeff": 0.92,
+    "load_multiplier": 0.5,
+    "load_offset": 0,
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "45 Incl Curl",
@@ -2775,7 +2868,7 @@
         "y2": 0.46,
         "x3": 0.86,
         "y3": 0,
-        "magnitude": 0.4
+        "magnitude": 0.36
       },
       "Brachioradialis": {
         "x0": 0,
@@ -2786,7 +2879,7 @@
         "y2": 0.42,
         "x3": 0.85,
         "y3": 0,
-        "magnitude": 0.1
+        "magnitude": 0.14
       }
     },
     "fatigue": 4,
@@ -2904,7 +2997,7 @@
         "y2": 0.72,
         "x3": 1,
         "y3": 0.3,
-        "magnitude": 0.78
+        "magnitude": 0.72
       },
       "Brachialis": {
         "x0": 0,
@@ -2915,7 +3008,7 @@
         "y2": 0.76,
         "x3": 1,
         "y3": 0.36,
-        "magnitude": 0.14
+        "magnitude": 0.2
       },
       "Brachioradialis": {
         "x0": 0,
@@ -2933,7 +3026,8 @@
     "load_coeff": 0.9,
     "load_multiplier": 0.5,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "Cable French Press",
@@ -2947,7 +3041,7 @@
         "y2": 0.78,
         "x3": 1,
         "y3": 0.38,
-        "magnitude": 0.62
+        "magnitude": 0.5
       },
       "Lateral Head": {
         "x0": 0,
@@ -2958,7 +3052,7 @@
         "y2": 0.88,
         "x3": 1,
         "y3": 0.48,
-        "magnitude": 0.19
+        "magnitude": 0.24
       },
       "Medial Head": {
         "x0": 0,
@@ -2969,7 +3063,7 @@
         "y2": 0.9,
         "x3": 1,
         "y3": 0.52,
-        "magnitude": 0.19
+        "magnitude": 0.26
       }
     },
     "fatigue": 4,
@@ -3033,7 +3127,7 @@
         "y2": 1,
         "x3": 1,
         "y3": 0.82,
-        "magnitude": 0.42
+        "magnitude": 0.36
       },
       "Medial Head": {
         "x0": 0,
@@ -3044,7 +3138,7 @@
         "y2": 1,
         "x3": 1,
         "y3": 0.84,
-        "magnitude": 0.4
+        "magnitude": 0.36
       },
       "Long Head": {
         "x0": 0,
@@ -3055,7 +3149,7 @@
         "y2": 0.96,
         "x3": 1,
         "y3": 0.74,
-        "magnitude": 0.18
+        "magnitude": 0.28
       }
     },
     "fatigue": 3.2,
@@ -3076,7 +3170,7 @@
         "y2": 0.72,
         "x3": 1,
         "y3": 0.28,
-        "magnitude": 0.62
+        "magnitude": 0.5
       },
       "Lateral Head": {
         "x0": 0,
@@ -3087,7 +3181,7 @@
         "y2": 0.82,
         "x3": 1,
         "y3": 0.36,
-        "magnitude": 0.19
+        "magnitude": 0.24
       },
       "Medial Head": {
         "x0": 0,
@@ -3098,7 +3192,7 @@
         "y2": 0.84,
         "x3": 1,
         "y3": 0.4,
-        "magnitude": 0.19
+        "magnitude": 0.26
       }
     },
     "fatigue": 3.5,
@@ -3307,7 +3401,8 @@
     "load_coeff": 0.95,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "Cable Pronation",
@@ -3361,7 +3456,8 @@
     "load_coeff": 0.92,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "Rising",
@@ -3426,7 +3522,8 @@
     "load_coeff": 0.86,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": true
+    "is_isolation": true,
+    "is_unilateral": true
   },
   {
     "name": "Cable Back Pressure",
@@ -3513,6 +3610,7 @@
     "load_coeff": 0.84,
     "load_multiplier": 1,
     "load_offset": 0,
-    "is_isolation": false
+    "is_isolation": false,
+    "is_unilateral": true
   }
 ]

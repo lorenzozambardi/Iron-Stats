@@ -63,14 +63,15 @@ RE_NON_EXERCISE_PROSE = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ0-9 _-]{1,32}:\s+")
 RE_BULLET_LINE = re.compile(r"^[-*+]\s+")
 RE_HR_LINE = re.compile(r"^(?:[-*_]\s*){3,}$")
 RE_TOP_HEADER = re.compile(r"^#(?!#)")
-# Matches set structures like "10(2)+3@8.5" (10 base reps, 2 assisted, 3 partials, @8.5 RPE)
-RE_REP_TOKEN = re.compile(r"^(\d+)(?:\((\d+)\))?(?:\+(\d+))?(?:@(\d+(?:\.\d+)?))?$")
+# Matches set structures like "10(2)+3@8.5" or asymmetric "9+3L" / "8@8R"
+RE_REP_TOKEN = re.compile(r"^(\d+)(?:\((\d+)\))?(?:\+(\d+))?(?:@(\d+(?:\.\d+)?))?([LR])?$", re.IGNORECASE)
+RE_UNILATERAL_SEGMENT = re.compile(r"^U$", re.IGNORECASE)
 RE_OLD_PREFIX = re.compile(r"(?i)(?:\b|(?<=^))old\s+")
 # Matches exercise override syntax: "override: Lat Machine | fatigue=6.0 | load_coeff=0.8"
 RE_OVERRIDE = re.compile(r"^override:\s*([^|]+)\|\s*(.*)$", re.IGNORECASE)
 RE_DIGITS = re.compile(r"\d+")
-# Matches general log lines containing sets, weights, and dropsets (e.g. "90/80.. 10, 8")
-RE_LOG_LINE_LONG = re.compile(r"^[\d\.\(\)\+\/@,\s]+$", re.IGNORECASE)
+# Matches general log lines containing sets, weights, dropsets, and optional L/R side markers
+RE_LOG_LINE_LONG = re.compile(r"^[\d\.\(\)\+\/@,\sLR]+$", re.IGNORECASE)
 RE_LOG_LINE_LOAD = re.compile(r"(?:^|\s)-?[\d.]+(?:/-?[\d.]+)*\s*\.\.")
 RE_DATES_HEADER = re.compile(r"^dates:\s*$", re.IGNORECASE)
 RE_DATE_DMY = re.compile(r"^(\d{2})[-/](\d{2})[-/](\d{4})$")
@@ -236,6 +237,15 @@ def parse_tempo_from_line(line: str) -> tuple[float, float, float, float]:
     return parse_tempo_from_comment(comment)
 
 
+def parse_unilateral_from_line(line: str) -> bool:
+    """Detect standalone `| U` flag segment in an exercise header (ignoring trailing `--` comments)."""
+    code = line.split("--", 1)[0]
+    parts = code.split("|")
+    if len(parts) < 2:
+        return False
+    return any(bool(RE_UNILATERAL_SEGMENT.match(seg.strip())) for seg in parts[1:])
+
+
 def _parse_load_spec(load_str: str) -> list[float] | None:
     trimmed = load_str.strip()
     if not trimmed:
@@ -264,6 +274,7 @@ def parse_rep_token(
     for i, rp in enumerate(rep_parts):
         rp_norm = re.sub(r"\s*([+@])\s*", r"\1", rp.strip())
         rp_norm = re.sub(r"\s*\(\s*(\d+)\s*\)", r"(\1)", rp_norm)
+        rp_norm = re.sub(r"\s+([LR])$", r"\1", rp_norm, flags=re.IGNORECASE)
         if not rp_norm:
             continue
         load = loads[i] if i < len(loads) else loads[-1]
@@ -274,6 +285,7 @@ def parse_rep_token(
             assisted = min(raw_assisted, base)
             partial = int(match.group(3)) if match.group(3) else 0
             rpe = min(10.0, max(0.0, float(match.group(4)))) if match.group(4) else 9.0
+            side = match.group(5).upper() if match.group(5) else None
             if assisted > 0:
                 base = base - assisted
             sets_out.append(
@@ -284,6 +296,7 @@ def parse_rep_token(
                     partial_reps=partial,
                     rpe=rpe,
                     dropset_id=dropset_id,
+                    side=side,
                 )
             )
     return sets_out
@@ -373,6 +386,7 @@ def analyze_workout_log(
                 load_multiplier=ex.load_multiplier,
                 load_offset=ex.load_offset,
                 is_isolation=ex.is_isolation,
+                is_unilateral=ex.is_unilateral,
                 angle_model=ex.angle_model,
                 angle=ex.angle,
                 default_angle=ex.default_angle,
@@ -453,6 +467,8 @@ def analyze_workout_log(
                                 ex_obj.load_offset = parsed_val
                         elif key == "is_isolation":
                             ex_obj.is_isolation = val.lower() in ("true", "1")
+                        elif key == "is_unilateral":
+                            ex_obj.is_unilateral = val.lower() in ("true", "1")
                         elif key == "muscles_distr":
                             try:
                                 ex_obj.muscles_distr = coerce_muscles_distr(json.loads(val))
@@ -600,6 +616,7 @@ def analyze_workout_log(
                                         local_fatigue=s.local_fatigue,
                                         dropset_id=s.dropset_id,
                                         tuts=list(s.tuts),
+                                        side=s.side,
                                     )
                                 )
                             parsed_sets = carried
@@ -682,6 +699,7 @@ def analyze_workout_log(
                         shortening_pause=s_pause,
                         eccentric=e,
                         lengthening_pause=l,
+                        is_unilateral=bool(matched_obj.is_unilateral) or parse_unilateral_from_line(line),
                     )
                     workout_data.append(current_exercise)
                     current_week = 1
