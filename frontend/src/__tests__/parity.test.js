@@ -489,8 +489,8 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     const logUni = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10\n";
     const logSplitLR = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10L, 10R\n";
     const logAsym = "# 1\nLeg Extension | 2' | 1-0-2-1 | U | partire dalla SX\n30.. 10, 10L\n";
-    const logNative = "# 1\nBayesian Curl SA | 2' | 1-0-2-0\n20.. 10\n";
-    const logNativeDup = "# 1\nBayesian Curl SA | 2' | 1-0-2-0 | U\n20.. 10\n";
+    const logNative = "# 1\nSA Bayesian Curl | 2' | 1-0-2-0\n20.. 10\n";
+    const logNativeDup = "# 1\nSA Bayesian Curl | 2' | 1-0-2-0 | U\n20.. 10\n";
 
     const mBi = calculateMetrics(parseLogbook(logBi, defaultExercises), null, 1, null, null)[0];
     const mUni = calculateMetrics(parseLogbook(logUni, defaultExercises), null, 1, null, null)[0];
@@ -539,7 +539,9 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     expect(defaultExercises.find((e) => e.name === 'Cable Pronation').load_multiplier).toBe(0.5);
     expect(defaultExercises.find((e) => e.name === 'Rising').load_multiplier).toBe(0.5);
     expect(defaultExercises.find((e) => e.name === 'Cable Cupping').load_multiplier).toBe(1);
-    expect(matchExercise('rear delt cavo alto', defaultExercises)?.name).toBe('High Cable Rear Delt SA');
-    expect(matchExercise('bayesian', defaultExercises)?.name).toBe('Bayesian Curl SA');
+    expect(matchExercise('rear delt cavo alto', defaultExercises)?.name).toBe('SA High Cable Rear Delt');
+    expect(matchExercise('high cable rear delt sa', defaultExercises)?.name).toBe('SA High Cable Rear Delt');
+    expect(matchExercise('bayesian', defaultExercises)?.name).toBe('SA Bayesian Curl');
+    expect(matchExercise('bayesian curl sa', defaultExercises)?.name).toBe('SA Bayesian Curl');
   });
 });

@@ -2608,7 +2608,7 @@
     "is_unilateral": true
   },
   {
-    "name": "High Cable Rear Delt SA",
+    "name": "SA High Cable Rear Delt",
     "muscles_distr": {
       "Posterior Deltoid": {
         "x0": 0,
@@ -2986,7 +2986,7 @@
     "is_isolation": true
   },
   {
-    "name": "Bayesian Curl SA",
+    "name": "SA Bayesian Curl",
     "muscles_distr": {
       "Biceps Brachii": {
         "x0": 0,

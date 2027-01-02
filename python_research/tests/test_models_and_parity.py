@@ -1002,8 +1002,8 @@ def test_unilateral_flag_and_asymmetric_side_sets():
     log_uni = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10\n"
     log_lr = "# 1\nLeg Extension | 2' | 1-0-2-1 | U\n30.. 10L, 10R\n"
     log_asym = "# 1\nLeg Extension | 2' | 1-0-2-1 | U | partire dalla SX\n30.. 10, 10L\n"
-    log_nat = "# 1\nBayesian Curl SA | 2' | 1-0-2-0\n20.. 10\n"
-    log_nat_dup = "# 1\nBayesian Curl SA | 2' | 1-0-2-0 | U\n20.. 10\n"
+    log_nat = "# 1\nSA Bayesian Curl | 2' | 1-0-2-0\n20.. 10\n"
+    log_nat_dup = "# 1\nSA Bayesian Curl | 2' | 1-0-2-0 | U\n20.. 10\n"
 
     m_bi = calculate_metrics(analyze_workout_log(log_bi, exercises_list), target_week=1)[0]
     m_uni = calculate_metrics(analyze_workout_log(log_uni, exercises_list), target_week=1)[0]
@@ -1047,8 +1047,10 @@ def test_unilateral_flag_and_asymmetric_side_sets():
     assert next(e for e in exercises_list if e.name == "Cable Pronation").load_multiplier == 0.5
     assert next(e for e in exercises_list if e.name == "Rising").load_multiplier == 0.5
     assert next(e for e in exercises_list if e.name == "Cable Cupping").load_multiplier == 1.0
-    assert match_exercise("rear delt cavo alto", exercises_list).name == "High Cable Rear Delt SA"
-    assert match_exercise("bayesian", exercises_list).name == "Bayesian Curl SA"
+    assert match_exercise("rear delt cavo alto", exercises_list).name == "SA High Cable Rear Delt"
+    assert match_exercise("high cable rear delt sa", exercises_list).name == "SA High Cable Rear Delt"
+    assert match_exercise("bayesian", exercises_list).name == "SA Bayesian Curl"
+    assert match_exercise("bayesian curl sa", exercises_list).name == "SA Bayesian Curl"
 
 
 
