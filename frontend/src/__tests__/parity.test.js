@@ -533,6 +533,12 @@ describe('Mathematical invariants and frontend/solver parity', () => {
     const fcp = defaultExercises.find((e) => e.name === 'Flex Chest Press');
     expect(fcp.load_multiplier).toBe(2);
     expect(fcp.load_offset).toBe(16);
+    const pc = defaultExercises.find((e) => e.name === 'Preacher Curl');
+    expect(pc.load_multiplier).toBe(2);
+    expect(pc.load_offset).toBe(8);
+    expect(defaultExercises.find((e) => e.name === 'Cable Pronation').load_multiplier).toBe(0.5);
+    expect(defaultExercises.find((e) => e.name === 'Rising').load_multiplier).toBe(0.5);
+    expect(defaultExercises.find((e) => e.name === 'Cable Cupping').load_multiplier).toBe(1);
     expect(matchExercise('rear delt cavo alto', defaultExercises)?.name).toBe('High Cable Rear Delt SA');
     expect(matchExercise('bayesian', defaultExercises)?.name).toBe('Bayesian Curl SA');
   });

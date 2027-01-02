@@ -1041,6 +1041,12 @@ def test_unilateral_flag_and_asymmetric_side_sets():
     fcp = next(e for e in exercises_list if e.name == "Flex Chest Press")
     assert fcp.load_multiplier == 2.0
     assert fcp.load_offset == 16.0
+    pc = next(e for e in exercises_list if e.name == "Preacher Curl")
+    assert pc.load_multiplier == 2.0
+    assert pc.load_offset == 8.0
+    assert next(e for e in exercises_list if e.name == "Cable Pronation").load_multiplier == 0.5
+    assert next(e for e in exercises_list if e.name == "Rising").load_multiplier == 0.5
+    assert next(e for e in exercises_list if e.name == "Cable Cupping").load_multiplier == 1.0
     assert match_exercise("rear delt cavo alto", exercises_list).name == "High Cable Rear Delt SA"
     assert match_exercise("bayesian", exercises_list).name == "Bayesian Curl SA"
 
